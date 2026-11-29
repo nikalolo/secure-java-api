@@ -1,0 +1,174 @@
+# throwaway: phase 6 step 1, end-to-end oidc test against aws. never merge;
+# delete this branch, its draft pr and the oidc-e2e environment after the test.
+name: oidc-e2e
+
+on:
+  push:
+    branches: [test/oidc-e2e]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  E2E_ACCOUNT: "863555332334"
+  E2E_REGION: eu-north-1
+  E2E_ROLE_SUB: arn:aws:iam::863555332334:role/sja-oidc-e2e-sub
+  E2E_ROLE_WFREF: arn:aws:iam::863555332334:role/sja-oidc-e2e-wfref
+  E2E_ROLE_ACTOR: arn:aws:iam::863555332334:role/sja-oidc-e2e-actor
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # records the exact claim values the trust policies must match (push: ref form, pr: pull_request form)
+  claims:
+    name: claims
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write # mint the github oidc token this test is about
+    steps:
+      - name: Print decoded claims (never the token)
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::${token}"
+          TOKEN="$token" python3 - <<'PY'
+          import base64, json, os
+          payload = os.environ["TOKEN"].split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          keep = ["iss", "aud", "sub", "ref", "environment", "job_workflow_ref", "event_name",
+                  "actor", "actor_id", "repository", "repository_id", "repository_owner_id",
+                  "runner_environment"]
+          lines = [f"{k}: {claims.get(k)}" for k in keep]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### claims (no environment)\n\n~~~~\n" + "\n".join(lines) + "\n~~~~\n")
+          PY
+
+  # positive test: the environment job, after the owner's approval, gets the role
+  assume-env:
+    name: assume-env
+    if: github.event_name == 'push'
+    needs: claims
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: oidc-e2e
+    permissions:
+      id-token: write # mint the github oidc token this test is about
+    steps:
+      - name: Print decoded claims (never the token)
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::${token}"
+          TOKEN="$token" python3 - <<'PY'
+          import base64, json, os
+          payload = os.environ["TOKEN"].split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          keep = ["sub", "ref", "environment", "job_workflow_ref", "actor_id"]
+          lines = [f"{k}: {claims.get(k)}" for k in keep]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### claims (environment oidc-e2e)\n\n~~~~\n" + "\n".join(lines) + "\n~~~~\n")
+          PY
+
+      # the production path: aud + sub only
+      - name: Assume sja-oidc-e2e-sub
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ env.E2E_ROLE_SUB }}
+          aws-region: ${{ env.E2E_REGION }}
+          role-session-name: gh-${{ github.run_id }}-assume-env
+          allowed-account-ids: ${{ env.E2E_ACCOUNT }}
+          disable-retry: true
+
+      - name: Check the caller is the e2e role
+        run: |
+          arn=$(aws sts get-caller-identity --query Arn --output text)
+          echo "caller: ${arn}"
+          if [[ "$arn" != "arn:aws:sts::${E2E_ACCOUNT}:assumed-role/sja-oidc-e2e-sub/"* ]]; then
+            echo "::error::unexpected caller"
+            exit 1
+          fi
+          echo "sja-oidc-e2e-sub: ASSUMED (${arn})" >> "$GITHUB_STEP_SUMMARY"
+
+      # extra condition keys: recorded, not gating (a failure is ambiguous until the claim value is checked)
+      - name: Try sja-oidc-e2e-wfref and sja-oidc-e2e-actor
+        run: |
+          token_file="${RUNNER_TEMP}/oidc-token"
+          (umask 077; curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"], end="")' > "$token_file")
+          echo "::add-mask::$(cat "$token_file")"
+          for role in "$E2E_ROLE_WFREF" "$E2E_ROLE_ACTOR"; do
+            name=${role##*/}
+            # --query prints only the assumed-role arn, never the credentials
+            if out=$(aws sts assume-role-with-web-identity --role-arn "$role" \
+                --role-session-name "gh-${GITHUB_RUN_ID}-${name}" \
+                --web-identity-token "file://${token_file}" --region "$E2E_REGION" \
+                --query AssumedRoleUser.Arn --output text 2>&1); then
+              result="ASSUMED (${out})"
+            else
+              result="REFUSED: ${out}"
+            fi
+            echo "${name}: ${result}"
+            echo "${name}: ${result}" >> "$GITHUB_STEP_SUMMARY"
+          done
+          rm -f "$token_file"
+
+  # negative test: same role, same repo, no environment -> sub differs -> aws must refuse
+  assume-noenv:
+    name: assume-noenv
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write # mint the github oidc token this test is about
+    steps:
+      - name: sja-oidc-e2e-sub must refuse a job without the environment
+        run: |
+          token_file="${RUNNER_TEMP}/oidc-token"
+          (umask 077; curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"], end="")' > "$token_file")
+          echo "::add-mask::$(cat "$token_file")"
+          if out=$(aws sts assume-role-with-web-identity --role-arn "$E2E_ROLE_SUB" \
+              --role-session-name "gh-${GITHUB_RUN_ID}-noenv" \
+              --web-identity-token "file://${token_file}" --region "$E2E_REGION" \
+              --query AssumedRoleUser.Arn --output text 2>&1); then
+            rm -f "$token_file"
+            echo "::error::assumed ${out} without the environment"
+            exit 1
+          fi
+          rm -f "$token_file"
+          echo "$out"
+          if ! grep -q 'AccessDenied' <<<"$out" || ! grep -q 'AssumeRoleWithWebIdentity' <<<"$out"; then
+            echo "::error::refused, but not with AccessDenied on AssumeRoleWithWebIdentity"
+            exit 1
+          fi
+          echo "assume-noenv: REFUSED as expected" >> "$GITHUB_STEP_SUMMARY"
+
+  # negative test on github's side: the environment only allows test/oidc-e2e, so a pr run
+  # (GITHUB_REF refs/pull/N/merge) must be refused before the job starts. if this job ever
+  # asks for approval, reject it: that would be a finding
+  env-on-pr:
+    name: env-on-pr
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: oidc-e2e
+    permissions: {}
+    steps:
+      - name: Must never run
+        run: |
+          echo "::error::env-on-pr started, so the deployment branch rule did not apply"
+          exit 1
