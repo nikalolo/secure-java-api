@@ -17,7 +17,7 @@ RUN mvn -B -ntp package -DskipTests
 # ---- Stage 2: runtime -----------------------------------------------------
 # Maintained Eclipse Temurin JRE (no compiler, no Maven) instead of the
 # deprecated openjdk image. Pinned by digest; the tag is kept for readability.
-FROM eclipse-temurin:17-jre@sha256:0b6521287f850ec1c4b31c9074c5a1ae1d67c5922c3fefd21065c7c32e244d4a
+FROM eclipse-temurin:17-jre@sha256:541b08fc7f494edf14e436ff6bfb55767e4a115c87bfc547b8c5de957b58737f
 
 # Dedicated unprivileged user with a fixed numeric UID/GID, no home, no shell.
 # A numeric UID lets Kubernetes enforce runAsNonRoot.
