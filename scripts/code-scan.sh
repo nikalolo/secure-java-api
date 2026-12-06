@@ -75,7 +75,7 @@ echo "== $IGNOREFILE lint"
 [ -f "$IGNOREFILE" ] || die "$IGNOREFILE missing (a file with only comments is fine)"
 today=$(date -u +%F)
 max_exp=$(date -u -d "+90 days" +%F)
-entry_re='^(CVE-[0-9]{4}-[0-9]+|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}) exp:([0-9]{4}-[0-9]{2}-[0-9]{2})$'
+entry_re='^(CVE-[0-9]{4}-[0-9]+|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|AWS-[0-9]{4}) exp:([0-9]{4}-[0-9]{2}-[0-9]{2})$'
 reason_re='^# reason: [^ ]'
 prev="" n=0 entries=0 lint_failed=0
 while IFS= read -r line || [ -n "$line" ]; do
@@ -84,7 +84,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in "" | "#"*) prev=$line; continue ;; esac
   entries=$((entries + 1))
   if [[ ! "$line" =~ $entry_re ]]; then
-    echo "line $n: expected '<CVE-... or GHSA-...> exp:YYYY-MM-DD', got: $line" >&2
+    echo "line $n: expected '<CVE-..., GHSA-... or AWS-...> exp:YYYY-MM-DD', got: $line" >&2
     lint_failed=1
   else
     exp=${BASH_REMATCH[2]}

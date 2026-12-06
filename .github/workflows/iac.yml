@@ -1,0 +1,77 @@
+name: IaC scan
+
+# Checks infra/ without aws credentials (scripts/iac-scan.sh): policy checks on
+# the files and on an offline terraform plan of each root, then trivy
+# misconfiguration checks. Gate: a finding fails with exit 10 (do not rerun to
+# get past it); any other failure is a tool or network error. This is early
+# feedback; the plan that counts is checked again before every apply.
+on:
+  push:
+    branches: [main]
+  # no paths filter: a required check skipped by a filter would never report
+  pull_request:
+  workflow_dispatch:
+  # daily: an accepted risk in .trivyignore counts again once its date passes
+  schedule:
+    - cron: "53 4 * * *"
+
+# no token rights by default; each job asks for what it needs
+permissions: {}
+
+# a new push to a pull request cancels its older run. runs on main get
+# their own group each, so pushes and dispatches always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  iac-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        # explicit bash adds pipefail; the default "bash -e" has none
+        shell: bash
+    env:
+      # not secret (aws: account ids are not credentials); kept out of the .tf files
+      IAC_ACCOUNT_ID: "863555332334"
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the token stays out of .git/config
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: IaC scan
+        run: |
+          mkdir -p scan-out
+          scripts/iac-scan.sh 2>&1 | tee scan-out/iac-scan.log
+
+      - name: Results to job summary
+        if: always()
+        run: |
+          {
+            echo "## IaC scan"
+            echo
+            if [ -f scan-out/iac/summary.md ]; then
+              cat scan-out/iac/summary.md
+            else
+              echo "No results: the scan stopped before them (see the IaC scan step log)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # checker and trivy output only: the plan json stays in the scan's temp dir
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iac-scan
+          path: scan-out/iac/
+          retention-days: 14

@@ -1,0 +1,2714 @@
+{
+ "applyable": true,
+ "checks": [
+  {
+   "address": {
+    "kind": "var",
+    "name": "account_id",
+    "to_display": "var.account_id"
+   },
+   "instances": [
+    {
+     "address": {
+      "to_display": "var.account_id"
+     },
+     "status": "pass"
+    }
+   ],
+   "status": "pass"
+  },
+  {
+   "address": {
+    "kind": "var",
+    "name": "region",
+    "to_display": "var.region"
+   },
+   "instances": [
+    {
+     "address": {
+      "to_display": "var.region"
+     },
+     "status": "pass"
+    }
+   ],
+   "status": "pass"
+  }
+ ],
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "allowed_account_ids": {
+      "constant_value": null
+     },
+     "max_retries": {
+      "constant_value": 1
+     },
+     "region": {
+      "references": [
+       "var.region"
+      ]
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "6.73.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_iam_openid_connect_provider.github",
+     "expressions": {
+      "client_id_list": {
+       "constant_value": [
+        "sts.amazonaws.com"
+       ]
+      },
+      "url": {
+       "references": [
+        "local.claim"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "github",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_openid_connect_provider"
+    },
+    {
+     "address": "aws_iam_role.apply",
+     "depends_on": [
+      "aws_iam_openid_connect_provider.github"
+     ],
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.apply_trust.json",
+        "data.aws_iam_policy_document.apply_trust"
+       ]
+      },
+      "description": {
+       "constant_value": "terraform apply of the app root from github actions after approval"
+      },
+      "max_session_duration": {
+       "constant_value": 3600
+      },
+      "name": {
+       "constant_value": "sja-tf-apply"
+      }
+     },
+     "mode": "managed",
+     "name": "apply",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_role"
+    },
+    {
+     "address": "aws_iam_role.plan",
+     "depends_on": [
+      "aws_iam_openid_connect_provider.github"
+     ],
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.plan_trust.json",
+        "data.aws_iam_policy_document.plan_trust"
+       ]
+      },
+      "description": {
+       "constant_value": "read-only terraform plan from github actions"
+      },
+      "max_session_duration": {
+       "constant_value": 3600
+      },
+      "name": {
+       "constant_value": "sja-tf-plan"
+      }
+     },
+     "mode": "managed",
+     "name": "plan",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_role"
+    },
+    {
+     "address": "aws_iam_role_policy.apply",
+     "expressions": {
+      "name": {
+       "constant_value": "terraform-apply-app"
+      },
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.apply_permissions.json",
+        "data.aws_iam_policy_document.apply_permissions"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.apply.name",
+        "aws_iam_role.apply"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "apply",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_role_policy"
+    },
+    {
+     "address": "aws_iam_role_policy.plan",
+     "expressions": {
+      "name": {
+       "constant_value": "terraform-plan-read"
+      },
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.plan_permissions.json",
+        "data.aws_iam_policy_document.plan_permissions"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.plan.name",
+        "aws_iam_role.plan"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "plan",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_role_policy"
+    },
+    {
+     "address": "aws_s3_account_public_access_block.this",
+     "expressions": {
+      "block_public_acls": {
+       "constant_value": true
+      },
+      "block_public_policy": {
+       "constant_value": true
+      },
+      "ignore_public_acls": {
+       "constant_value": true
+      },
+      "restrict_public_buckets": {
+       "constant_value": true
+      }
+     },
+     "mode": "managed",
+     "name": "this",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_account_public_access_block"
+    },
+    {
+     "address": "aws_s3_bucket.state",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "var.account_id"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket"
+    },
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.state",
+     "depends_on": [
+      "aws_s3_bucket_versioning.state"
+     ],
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [
+         {
+          "days_after_initiation": {
+           "constant_value": 7
+          }
+         }
+        ],
+        "filter": [
+         {}
+        ],
+        "id": {
+         "constant_value": "expire-noncurrent"
+        },
+        "noncurrent_version_expiration": [
+         {
+          "noncurrent_days": {
+           "constant_value": 90
+          }
+         }
+        ],
+        "status": {
+         "constant_value": "Enabled"
+        }
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_s3_bucket_lifecycle_configuration"
+    },
+    {
+     "address": "aws_s3_bucket_ownership_controls.state",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "rule": [
+       {
+        "object_ownership": {
+         "constant_value": "BucketOwnerEnforced"
+        }
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_ownership_controls"
+    },
+    {
+     "address": "aws_s3_bucket_policy.state",
+     "depends_on": [
+      "aws_s3_bucket_public_access_block.state"
+     ],
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.state_tls_only.json",
+        "data.aws_iam_policy_document.state_tls_only"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_policy"
+    },
+    {
+     "address": "aws_s3_bucket_public_access_block.state",
+     "expressions": {
+      "block_public_acls": {
+       "constant_value": true
+      },
+      "block_public_policy": {
+       "constant_value": true
+      },
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "ignore_public_acls": {
+       "constant_value": true
+      },
+      "restrict_public_buckets": {
+       "constant_value": true
+      }
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_public_access_block"
+    },
+    {
+     "address": "aws_s3_bucket_server_side_encryption_configuration.state",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {
+          "sse_algorithm": {
+           "constant_value": "AES256"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_server_side_encryption_configuration"
+    },
+    {
+     "address": "aws_s3_bucket_versioning.state",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.state.bucket",
+        "aws_s3_bucket.state"
+       ]
+      },
+      "versioning_configuration": [
+       {
+        "status": {
+         "constant_value": "Enabled"
+        }
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_versioning"
+    },
+    {
+     "address": "data.aws_iam_policy_document.apply_permissions",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "s3:ListBucket"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn",
+          "local.app_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ListBuckets"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:GetObject",
+          "s3:PutObject"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn",
+          "local.state_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "AppState"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:DeleteObject",
+          "s3:GetObject",
+          "s3:PutObject"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "AppStateLock"
+        }
+       },
+       {
+        "actions": {
+         "references": [
+          "local.bucket_config_reads"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.app_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadAppBucketConfig"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:CreateBucket",
+          "s3:DeleteBucket",
+          "s3:DeleteBucketPolicy",
+          "s3:PutBucketOwnershipControls",
+          "s3:PutBucketPolicy",
+          "s3:PutBucketPublicAccessBlock",
+          "s3:PutBucketTagging",
+          "s3:PutBucketVersioning",
+          "s3:PutEncryptionConfiguration",
+          "s3:PutLifecycleConfiguration"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.app_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ManageAppBucket"
+        }
+       }
+      ]
+     },
+     "mode": "data",
+     "name": "apply_permissions",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_policy_document"
+    },
+    {
+     "address": "data.aws_iam_policy_document.apply_trust",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRoleWithWebIdentity"
+         ]
+        },
+        "condition": [
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "constant_value": [
+            "sts.amazonaws.com"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "local.repo_sub"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "constant_value": [
+            "refs/heads/main"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "var.github_owner",
+            "var.github_repo"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "var.github_owner_id"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         }
+        ],
+        "effect": {
+         "constant_value": "Allow"
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "local.oidc_provider_arn"
+           ]
+          },
+          "type": {
+           "constant_value": "Federated"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "mode": "data",
+     "name": "apply_trust",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_policy_document"
+    },
+    {
+     "address": "data.aws_iam_policy_document.plan_permissions",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "s3:ListBucket"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn",
+          "local.app_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ListBuckets"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:GetObject"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn",
+          "local.state_bucket_arn",
+          "local.state_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadState"
+        }
+       },
+       {
+        "actions": {
+         "references": [
+          "local.bucket_config_reads"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.state_bucket_arn",
+          "local.app_bucket_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadBucketConfig"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:GetAccountPublicAccessBlock"
+         ]
+        },
+        "resources": {
+         "constant_value": [
+          "*"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadAccountPublicAccessBlock"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "iam:GetRole",
+          "iam:GetRolePolicy",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListRolePolicies"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.plan_role_arn",
+          "local.apply_role_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadOwnRoles"
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "iam:GetOpenIDConnectProvider"
+         ]
+        },
+        "resources": {
+         "references": [
+          "local.oidc_provider_arn"
+         ]
+        },
+        "sid": {
+         "constant_value": "ReadOidcProvider"
+        }
+       }
+      ]
+     },
+     "mode": "data",
+     "name": "plan_permissions",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_policy_document"
+    },
+    {
+     "address": "data.aws_iam_policy_document.plan_trust",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRoleWithWebIdentity"
+         ]
+        },
+        "condition": [
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "constant_value": [
+            "sts.amazonaws.com"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "local.repo_sub",
+            "local.repo_sub"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         },
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "var.github_owner_id"
+           ]
+          },
+          "variable": {
+           "references": [
+            "local.claim"
+           ]
+          }
+         }
+        ],
+        "effect": {
+         "constant_value": "Allow"
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "local.oidc_provider_arn"
+           ]
+          },
+          "type": {
+           "constant_value": "Federated"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "mode": "data",
+     "name": "plan_trust",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_policy_document"
+    },
+    {
+     "address": "data.aws_iam_policy_document.state_tls_only",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "s3:*"
+         ]
+        },
+        "condition": [
+         {
+          "test": {
+           "constant_value": "Bool"
+          },
+          "values": {
+           "constant_value": [
+            "false"
+           ]
+          },
+          "variable": {
+           "constant_value": "aws:SecureTransport"
+          }
+         }
+        ],
+        "effect": {
+         "constant_value": "Deny"
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "constant_value": [
+            "*"
+           ]
+          },
+          "type": {
+           "constant_value": "*"
+          }
+         }
+        ],
+        "resources": {
+         "references": [
+          "var.account_id",
+          "var.account_id"
+         ]
+        },
+        "sid": {
+         "constant_value": "DenyInsecureTransport"
+        }
+       }
+      ]
+     },
+     "mode": "data",
+     "name": "state_tls_only",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_iam_policy_document"
+    }
+   ],
+   "variables": {
+    "account_id": {},
+    "github_owner": {
+     "default": "nikalolo"
+    },
+    "github_owner_id": {
+     "default": "210658896"
+    },
+    "github_repo": {
+     "default": "secure-java-api"
+    },
+    "github_repo_id": {
+     "default": "1453137526"
+    },
+    "region": {
+     "default": "eu-north-1"
+    }
+   }
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_iam_openid_connect_provider.github",
+     "identity": {
+      "arn": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "github",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "client_id_list": [
+       false
+      ],
+      "tags_all": {},
+      "thumbprint_list": []
+     },
+     "type": "aws_iam_openid_connect_provider",
+     "values": {
+      "client_id_list": [
+       "sts.amazonaws.com"
+      ],
+      "tags": null,
+      "url": "https://token.actions.githubusercontent.com"
+     }
+    },
+    {
+     "address": "aws_iam_role.apply",
+     "identity": {
+      "account_id": null,
+      "name": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "apply",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "type": "aws_iam_role",
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:job_workflow_ref\":\"nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main\",\"token.actions.githubusercontent.com:ref\":\"refs/heads/main\",\"token.actions.githubusercontent.com:sub\":\"repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply\"}},\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": "terraform apply of the app root from github actions after approval",
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "sja-tf-apply",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     }
+    },
+    {
+     "address": "aws_iam_role.plan",
+     "identity": {
+      "account_id": null,
+      "name": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "plan",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "type": "aws_iam_role",
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:sub\":[\"repo:nikalolo@210658896/secure-java-api@1453137526:pull_request\",\"repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main\"]}},\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": "read-only terraform plan from github actions",
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "sja-tf-plan",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.apply",
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "apply",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_iam_role_policy",
+     "values": {
+      "name": "terraform-apply-app",
+      "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"s3:ListBucket\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ListBuckets\"},{\"Action\":[\"s3:PutObject\",\"s3:GetObject\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"],\"Sid\":\"AppState\"},{\"Action\":[\"s3:PutObject\",\"s3:GetObject\",\"s3:DeleteObject\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate.tflock\",\"Sid\":\"AppStateLock\"},{\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-app-863555332334\",\"Sid\":\"ReadAppBucketConfig\"},{\"Action\":[\"s3:PutLifecycleConfiguration\",\"s3:PutEncryptionConfiguration\",\"s3:PutBucketVersioning\",\"s3:PutBucketTagging\",\"s3:PutBucketPublicAccessBlock\",\"s3:PutBucketPolicy\",\"s3:PutBucketOwnershipControls\",\"s3:DeleteBucketPolicy\",\"s3:DeleteBucket\",\"s3:CreateBucket\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-app-863555332334\",\"Sid\":\"ManageAppBucket\"}]}",
+      "role": "sja-tf-apply"
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.plan",
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "plan",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_iam_role_policy",
+     "values": {
+      "name": "terraform-plan-read",
+      "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"s3:ListBucket\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ListBuckets\"},{\"Action\":\"s3:GetObject\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/bootstrap/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"],\"Sid\":\"ReadState\"},{\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ReadBucketConfig\"},{\"Action\":\"s3:GetAccountPublicAccessBlock\",\"Effect\":\"Allow\",\"Resource\":\"*\",\"Sid\":\"ReadAccountPublicAccessBlock\"},{\"Action\":[\"iam:ListRolePolicies\",\"iam:ListAttachedRolePolicies\",\"iam:GetRolePolicy\",\"iam:GetRole\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:iam::863555332334:role/sja-tf-plan\",\"arn:aws:iam::863555332334:role/sja-tf-apply\"],\"Sid\":\"ReadOwnRoles\"},{\"Action\":\"iam:GetOpenIDConnectProvider\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\",\"Sid\":\"ReadOidcProvider\"}]}",
+      "role": "sja-tf-plan"
+     }
+    },
+    {
+     "address": "aws_s3_account_public_access_block.this",
+     "identity": {
+      "account_id": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "this",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_s3_account_public_access_block",
+     "values": {
+      "block_public_acls": true,
+      "block_public_policy": true,
+      "ignore_public_acls": true,
+      "restrict_public_buckets": true
+     }
+    },
+    {
+     "address": "aws_s3_bucket.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [],
+      "tags_all": {},
+      "versioning": [],
+      "website": []
+     },
+     "type": "aws_s3_bucket",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "force_destroy": false,
+      "region": "eu-north-1",
+      "tags": null,
+      "timeouts": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.state",
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [
+         {}
+        ],
+        "expiration": [],
+        "filter": [
+         {
+          "and": [],
+          "tag": []
+         }
+        ],
+        "noncurrent_version_expiration": [
+         {}
+        ],
+        "noncurrent_version_transition": [],
+        "transition": []
+       }
+      ]
+     },
+     "type": "aws_s3_bucket_lifecycle_configuration",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "region": "eu-north-1",
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [
+         {
+          "days_after_initiation": 7
+         }
+        ],
+        "expiration": [],
+        "filter": [
+         {
+          "and": [],
+          "object_size_greater_than": null,
+          "object_size_less_than": null,
+          "prefix": "",
+          "tag": []
+         }
+        ],
+        "id": "expire-noncurrent",
+        "noncurrent_version_expiration": [
+         {
+          "newer_noncurrent_versions": null,
+          "noncurrent_days": 90
+         }
+        ],
+        "noncurrent_version_transition": [],
+        "prefix": "",
+        "status": "Enabled",
+        "transition": []
+       }
+      ],
+      "timeouts": null,
+      "transition_default_minimum_object_size": "all_storage_classes_128K"
+     }
+    },
+    {
+     "address": "aws_s3_bucket_ownership_controls.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "rule": [
+       {}
+      ]
+     },
+     "type": "aws_s3_bucket_ownership_controls",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "region": "eu-north-1",
+      "rule": [
+       {
+        "object_ownership": "BucketOwnerEnforced"
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_s3_bucket_policy.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_s3_bucket_policy",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "policy": "{\"Statement\":[{\"Action\":\"s3:*\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}},\"Effect\":\"Deny\",\"Principal\":\"*\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/*\",\"arn:aws:s3:::sja-tfstate-863555332334\"],\"Sid\":\"DenyInsecureTransport\"}],\"Version\":\"2012-10-17\"}",
+      "region": "eu-north-1"
+     }
+    },
+    {
+     "address": "aws_s3_bucket_public_access_block.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_s3_bucket_public_access_block",
+     "values": {
+      "block_public_acls": true,
+      "block_public_policy": true,
+      "bucket": "sja-tfstate-863555332334",
+      "ignore_public_acls": true,
+      "region": "eu-north-1",
+      "restrict_public_buckets": true,
+      "skip_destroy": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket_server_side_encryption_configuration.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 1,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {}
+        ],
+        "blocked_encryption_types": []
+       }
+      ]
+     },
+     "type": "aws_s3_bucket_server_side_encryption_configuration",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "expected_bucket_owner": null,
+      "region": "eu-north-1",
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {
+          "sse_algorithm": "AES256"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_s3_bucket_versioning.state",
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     },
+     "identity_schema_version": 1,
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "versioning_configuration": [
+       {}
+      ]
+     },
+     "type": "aws_s3_bucket_versioning",
+     "values": {
+      "bucket": "sja-tfstate-863555332334",
+      "expected_bucket_owner": null,
+      "mfa": null,
+      "region": "eu-north-1",
+      "versioning_configuration": [
+       {
+        "status": "Enabled"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.17.2",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "data.aws_iam_policy_document.apply_permissions",
+      "mode": "data",
+      "name": "apply_permissions",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "statement": [
+        {
+         "actions": [
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false
+         ]
+        }
+       ]
+      },
+      "type": "aws_iam_policy_document",
+      "values": {
+       "id": "936007581",
+       "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"ListBuckets\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:ListBucket\",\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334\",\n        \"arn:aws:s3:::sja-app-863555332334\"\n      ]\n    },\n    {\n      \"Sid\": \"AppState\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:PutObject\",\n        \"s3:GetObject\"\n      ],\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\n        \"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"\n      ]\n    },\n    {\n      \"Sid\": \"AppStateLock\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:PutObject\",\n        \"s3:GetObject\",\n        \"s3:DeleteObject\"\n      ],\n      \"Resource\": \"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate.tflock\"\n    },\n    {\n      \"Sid\": \"ReadAppBucketConfig\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:GetReplicationConfiguration\",\n        \"s3:GetLifecycleConfiguration\",\n        \"s3:GetEncryptionConfiguration\",\n        \"s3:GetBucketWebsite\",\n        \"s3:GetBucketVersioning\",\n        \"s3:GetBucketTagging\",\n        \"s3:GetBucketRequestPayment\",\n        \"s3:GetBucketPublicAccessBlock\",\n        \"s3:GetBucketPolicyStatus\",\n        \"s3:GetBucketPolicy\",\n        \"s3:GetBucketOwnershipControls\",\n        \"s3:GetBucketObjectLockConfiguration\",\n        \"s3:GetBucketNotification\",\n        \"s3:GetBucketLogging\",\n        \"s3:GetBucketLocation\",\n        \"s3:GetBucketCORS\",\n        \"s3:GetBucketAcl\",\n        \"s3:GetAccelerateConfiguration\"\n      ],\n      \"Resource\": \"arn:aws:s3:::sja-app-863555332334\"\n    },\n    {\n      \"Sid\": \"ManageAppBucket\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:PutLifecycleConfiguration\",\n        \"s3:PutEncryptionConfiguration\",\n        \"s3:PutBucketVersioning\",\n        \"s3:PutBucketTagging\",\n        \"s3:PutBucketPublicAccessBlock\",\n        \"s3:PutBucketPolicy\",\n        \"s3:PutBucketOwnershipControls\",\n        \"s3:DeleteBucketPolicy\",\n        \"s3:DeleteBucket\",\n        \"s3:CreateBucket\"\n      ],\n      \"Resource\": \"arn:aws:s3:::sja-app-863555332334\"\n    }\n  ]\n}",
+       "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"ListBuckets\",\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"]},{\"Sid\":\"AppState\",\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\",\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"]},{\"Sid\":\"AppStateLock\",\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\",\"s3:GetObject\",\"s3:DeleteObject\"],\"Resource\":\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate.tflock\"},{\"Sid\":\"ReadAppBucketConfig\",\"Effect\":\"Allow\",\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Resource\":\"arn:aws:s3:::sja-app-863555332334\"},{\"Sid\":\"ManageAppBucket\",\"Effect\":\"Allow\",\"Action\":[\"s3:PutLifecycleConfiguration\",\"s3:PutEncryptionConfiguration\",\"s3:PutBucketVersioning\",\"s3:PutBucketTagging\",\"s3:PutBucketPublicAccessBlock\",\"s3:PutBucketPolicy\",\"s3:PutBucketOwnershipControls\",\"s3:DeleteBucketPolicy\",\"s3:DeleteBucket\",\"s3:CreateBucket\"],\"Resource\":\"arn:aws:s3:::sja-app-863555332334\"}]}",
+       "override_json": null,
+       "override_policy_documents": null,
+       "policy_id": null,
+       "source_json": null,
+       "source_policy_documents": null,
+       "statement": [
+        {
+         "actions": [
+          "s3:ListBucket"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-app-863555332334",
+          "arn:aws:s3:::sja-tfstate-863555332334"
+         ],
+         "sid": "ListBuckets"
+        },
+        {
+         "actions": [
+          "s3:GetObject",
+          "s3:PutObject"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha",
+          "arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate"
+         ],
+         "sid": "AppState"
+        },
+        {
+         "actions": [
+          "s3:DeleteObject",
+          "s3:GetObject",
+          "s3:PutObject"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate.tflock"
+         ],
+         "sid": "AppStateLock"
+        },
+        {
+         "actions": [
+          "s3:GetAccelerateConfiguration",
+          "s3:GetBucketAcl",
+          "s3:GetBucketCORS",
+          "s3:GetBucketLocation",
+          "s3:GetBucketLogging",
+          "s3:GetBucketNotification",
+          "s3:GetBucketObjectLockConfiguration",
+          "s3:GetBucketOwnershipControls",
+          "s3:GetBucketPolicy",
+          "s3:GetBucketPolicyStatus",
+          "s3:GetBucketPublicAccessBlock",
+          "s3:GetBucketRequestPayment",
+          "s3:GetBucketTagging",
+          "s3:GetBucketVersioning",
+          "s3:GetBucketWebsite",
+          "s3:GetEncryptionConfiguration",
+          "s3:GetLifecycleConfiguration",
+          "s3:GetReplicationConfiguration"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-app-863555332334"
+         ],
+         "sid": "ReadAppBucketConfig"
+        },
+        {
+         "actions": [
+          "s3:CreateBucket",
+          "s3:DeleteBucket",
+          "s3:DeleteBucketPolicy",
+          "s3:PutBucketOwnershipControls",
+          "s3:PutBucketPolicy",
+          "s3:PutBucketPublicAccessBlock",
+          "s3:PutBucketTagging",
+          "s3:PutBucketVersioning",
+          "s3:PutEncryptionConfiguration",
+          "s3:PutLifecycleConfiguration"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-app-863555332334"
+         ],
+         "sid": "ManageAppBucket"
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     },
+     {
+      "address": "data.aws_iam_policy_document.apply_trust",
+      "mode": "data",
+      "name": "apply_trust",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "statement": [
+        {
+         "actions": [
+          false
+         ],
+         "condition": [
+          {
+           "values": [
+            false
+           ]
+          },
+          {
+           "values": [
+            false
+           ]
+          },
+          {
+           "values": [
+            false
+           ]
+          },
+          {
+           "values": [
+            false
+           ]
+          },
+          {
+           "values": [
+            false
+           ]
+          }
+         ],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            false
+           ]
+          }
+         ],
+         "resources": []
+        }
+       ]
+      },
+      "type": "aws_iam_policy_document",
+      "values": {
+       "id": "3331326322",
+       "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n      \"Principal\": {\n        \"Federated\": \"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"\n      },\n      \"Condition\": {\n        \"StringEquals\": {\n          \"token.actions.githubusercontent.com:actor_id\": \"210658896\",\n          \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\",\n          \"token.actions.githubusercontent.com:job_workflow_ref\": \"nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main\",\n          \"token.actions.githubusercontent.com:ref\": \"refs/heads/main\",\n          \"token.actions.githubusercontent.com:sub\": \"repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply\"\n        }\n      }\n    }\n  ]\n}",
+       "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"},\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:job_workflow_ref\":\"nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main\",\"token.actions.githubusercontent.com:ref\":\"refs/heads/main\",\"token.actions.githubusercontent.com:sub\":\"repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply\"}}}]}",
+       "override_json": null,
+       "override_policy_documents": null,
+       "policy_id": null,
+       "source_json": null,
+       "source_policy_documents": null,
+       "statement": [
+        {
+         "actions": [
+          "sts:AssumeRoleWithWebIdentity"
+         ],
+         "condition": [
+          {
+           "test": "StringEquals",
+           "values": [
+            "210658896"
+           ],
+           "variable": "token.actions.githubusercontent.com:actor_id"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main"
+           ],
+           "variable": "token.actions.githubusercontent.com:job_workflow_ref"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "refs/heads/main"
+           ],
+           "variable": "token.actions.githubusercontent.com:ref"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply"
+           ],
+           "variable": "token.actions.githubusercontent.com:sub"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "sts.amazonaws.com"
+           ],
+           "variable": "token.actions.githubusercontent.com:aud"
+          }
+         ],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            "arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com"
+           ],
+           "type": "Federated"
+          }
+         ],
+         "resources": [],
+         "sid": ""
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     },
+     {
+      "address": "data.aws_iam_policy_document.plan_permissions",
+      "mode": "data",
+      "name": "plan_permissions",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "statement": [
+        {
+         "actions": [
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false
+         ]
+        },
+        {
+         "actions": [
+          false,
+          false,
+          false,
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false,
+          false
+         ]
+        },
+        {
+         "actions": [
+          false
+         ],
+         "condition": [],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          false
+         ]
+        }
+       ]
+      },
+      "type": "aws_iam_policy_document",
+      "values": {
+       "id": "4291002890",
+       "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"ListBuckets\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:ListBucket\",\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334\",\n        \"arn:aws:s3:::sja-app-863555332334\"\n      ]\n    },\n    {\n      \"Sid\": \"ReadState\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:GetObject\",\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334/bootstrap/terraform.tfstate\",\n        \"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\n        \"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"\n      ]\n    },\n    {\n      \"Sid\": \"ReadBucketConfig\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:GetReplicationConfiguration\",\n        \"s3:GetLifecycleConfiguration\",\n        \"s3:GetEncryptionConfiguration\",\n        \"s3:GetBucketWebsite\",\n        \"s3:GetBucketVersioning\",\n        \"s3:GetBucketTagging\",\n        \"s3:GetBucketRequestPayment\",\n        \"s3:GetBucketPublicAccessBlock\",\n        \"s3:GetBucketPolicyStatus\",\n        \"s3:GetBucketPolicy\",\n        \"s3:GetBucketOwnershipControls\",\n        \"s3:GetBucketObjectLockConfiguration\",\n        \"s3:GetBucketNotification\",\n        \"s3:GetBucketLogging\",\n        \"s3:GetBucketLocation\",\n        \"s3:GetBucketCORS\",\n        \"s3:GetBucketAcl\",\n        \"s3:GetAccelerateConfiguration\"\n      ],\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334\",\n        \"arn:aws:s3:::sja-app-863555332334\"\n      ]\n    },\n    {\n      \"Sid\": \"ReadAccountPublicAccessBlock\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:GetAccountPublicAccessBlock\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"ReadOwnRoles\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"iam:ListRolePolicies\",\n        \"iam:ListAttachedRolePolicies\",\n        \"iam:GetRolePolicy\",\n        \"iam:GetRole\"\n      ],\n      \"Resource\": [\n        \"arn:aws:iam::863555332334:role/sja-tf-plan\",\n        \"arn:aws:iam::863555332334:role/sja-tf-apply\"\n      ]\n    },\n    {\n      \"Sid\": \"ReadOidcProvider\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"iam:GetOpenIDConnectProvider\",\n      \"Resource\": \"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"\n    }\n  ]\n}",
+       "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"ListBuckets\",\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"]},{\"Sid\":\"ReadState\",\"Effect\":\"Allow\",\"Action\":\"s3:GetObject\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/bootstrap/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"]},{\"Sid\":\"ReadBucketConfig\",\"Effect\":\"Allow\",\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"]},{\"Sid\":\"ReadAccountPublicAccessBlock\",\"Effect\":\"Allow\",\"Action\":\"s3:GetAccountPublicAccessBlock\",\"Resource\":\"*\"},{\"Sid\":\"ReadOwnRoles\",\"Effect\":\"Allow\",\"Action\":[\"iam:ListRolePolicies\",\"iam:ListAttachedRolePolicies\",\"iam:GetRolePolicy\",\"iam:GetRole\"],\"Resource\":[\"arn:aws:iam::863555332334:role/sja-tf-plan\",\"arn:aws:iam::863555332334:role/sja-tf-apply\"]},{\"Sid\":\"ReadOidcProvider\",\"Effect\":\"Allow\",\"Action\":\"iam:GetOpenIDConnectProvider\",\"Resource\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"}]}",
+       "override_json": null,
+       "override_policy_documents": null,
+       "policy_id": null,
+       "source_json": null,
+       "source_policy_documents": null,
+       "statement": [
+        {
+         "actions": [
+          "s3:ListBucket"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-app-863555332334",
+          "arn:aws:s3:::sja-tfstate-863555332334"
+         ],
+         "sid": "ListBuckets"
+        },
+        {
+         "actions": [
+          "s3:GetObject"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha",
+          "arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate",
+          "arn:aws:s3:::sja-tfstate-863555332334/bootstrap/terraform.tfstate"
+         ],
+         "sid": "ReadState"
+        },
+        {
+         "actions": [
+          "s3:GetAccelerateConfiguration",
+          "s3:GetBucketAcl",
+          "s3:GetBucketCORS",
+          "s3:GetBucketLocation",
+          "s3:GetBucketLogging",
+          "s3:GetBucketNotification",
+          "s3:GetBucketObjectLockConfiguration",
+          "s3:GetBucketOwnershipControls",
+          "s3:GetBucketPolicy",
+          "s3:GetBucketPolicyStatus",
+          "s3:GetBucketPublicAccessBlock",
+          "s3:GetBucketRequestPayment",
+          "s3:GetBucketTagging",
+          "s3:GetBucketVersioning",
+          "s3:GetBucketWebsite",
+          "s3:GetEncryptionConfiguration",
+          "s3:GetLifecycleConfiguration",
+          "s3:GetReplicationConfiguration"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:s3:::sja-app-863555332334",
+          "arn:aws:s3:::sja-tfstate-863555332334"
+         ],
+         "sid": "ReadBucketConfig"
+        },
+        {
+         "actions": [
+          "s3:GetAccountPublicAccessBlock"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "*"
+         ],
+         "sid": "ReadAccountPublicAccessBlock"
+        },
+        {
+         "actions": [
+          "iam:GetRole",
+          "iam:GetRolePolicy",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListRolePolicies"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:iam::863555332334:role/sja-tf-apply",
+          "arn:aws:iam::863555332334:role/sja-tf-plan"
+         ],
+         "sid": "ReadOwnRoles"
+        },
+        {
+         "actions": [
+          "iam:GetOpenIDConnectProvider"
+         ],
+         "condition": [],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [],
+         "resources": [
+          "arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com"
+         ],
+         "sid": "ReadOidcProvider"
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     },
+     {
+      "address": "data.aws_iam_policy_document.plan_trust",
+      "mode": "data",
+      "name": "plan_trust",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "statement": [
+        {
+         "actions": [
+          false
+         ],
+         "condition": [
+          {
+           "values": [
+            false
+           ]
+          },
+          {
+           "values": [
+            false,
+            false
+           ]
+          },
+          {
+           "values": [
+            false
+           ]
+          }
+         ],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            false
+           ]
+          }
+         ],
+         "resources": []
+        }
+       ]
+      },
+      "type": "aws_iam_policy_document",
+      "values": {
+       "id": "2923312163",
+       "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n      \"Principal\": {\n        \"Federated\": \"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"\n      },\n      \"Condition\": {\n        \"StringEquals\": {\n          \"token.actions.githubusercontent.com:actor_id\": \"210658896\",\n          \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\",\n          \"token.actions.githubusercontent.com:sub\": [\n            \"repo:nikalolo@210658896/secure-java-api@1453137526:pull_request\",\n            \"repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main\"\n          ]\n        }\n      }\n    }\n  ]\n}",
+       "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"},\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:sub\":[\"repo:nikalolo@210658896/secure-java-api@1453137526:pull_request\",\"repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main\"]}}}]}",
+       "override_json": null,
+       "override_policy_documents": null,
+       "policy_id": null,
+       "source_json": null,
+       "source_policy_documents": null,
+       "statement": [
+        {
+         "actions": [
+          "sts:AssumeRoleWithWebIdentity"
+         ],
+         "condition": [
+          {
+           "test": "StringEquals",
+           "values": [
+            "210658896"
+           ],
+           "variable": "token.actions.githubusercontent.com:actor_id"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "repo:nikalolo@210658896/secure-java-api@1453137526:pull_request",
+            "repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main"
+           ],
+           "variable": "token.actions.githubusercontent.com:sub"
+          },
+          {
+           "test": "StringEquals",
+           "values": [
+            "sts.amazonaws.com"
+           ],
+           "variable": "token.actions.githubusercontent.com:aud"
+          }
+         ],
+         "effect": "Allow",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            "arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com"
+           ],
+           "type": "Federated"
+          }
+         ],
+         "resources": [],
+         "sid": ""
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     },
+     {
+      "address": "data.aws_iam_policy_document.state_tls_only",
+      "mode": "data",
+      "name": "state_tls_only",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "statement": [
+        {
+         "actions": [
+          false
+         ],
+         "condition": [
+          {
+           "values": [
+            false
+           ]
+          }
+         ],
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            false
+           ]
+          }
+         ],
+         "resources": [
+          false,
+          false
+         ]
+        }
+       ]
+      },
+      "type": "aws_iam_policy_document",
+      "values": {
+       "id": "1005003969",
+       "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"DenyInsecureTransport\",\n      \"Effect\": \"Deny\",\n      \"Action\": \"s3:*\",\n      \"Resource\": [\n        \"arn:aws:s3:::sja-tfstate-863555332334/*\",\n        \"arn:aws:s3:::sja-tfstate-863555332334\"\n      ],\n      \"Principal\": \"*\",\n      \"Condition\": {\n        \"Bool\": {\n          \"aws:SecureTransport\": \"false\"\n        }\n      }\n    }\n  ]\n}",
+       "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"DenyInsecureTransport\",\"Effect\":\"Deny\",\"Action\":\"s3:*\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/*\",\"arn:aws:s3:::sja-tfstate-863555332334\"],\"Principal\":\"*\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}",
+       "override_json": null,
+       "override_policy_documents": null,
+       "policy_id": null,
+       "source_json": null,
+       "source_policy_documents": null,
+       "statement": [
+        {
+         "actions": [
+          "s3:*"
+         ],
+         "condition": [
+          {
+           "test": "Bool",
+           "values": [
+            "false"
+           ],
+           "variable": "aws:SecureTransport"
+          }
+         ],
+         "effect": "Deny",
+         "not_actions": [],
+         "not_principals": [],
+         "not_resources": [],
+         "principals": [
+          {
+           "identifiers": [
+            "*"
+           ],
+           "type": "*"
+          }
+         ],
+         "resources": [
+          "arn:aws:s3:::sja-tfstate-863555332334",
+          "arn:aws:s3:::sja-tfstate-863555332334/*"
+         ],
+         "sid": "DenyInsecureTransport"
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "relevant_attributes": [
+  {
+   "attribute": [
+    "json"
+   ],
+   "resource": "data.aws_iam_policy_document.apply_trust"
+  },
+  {
+   "attribute": [
+    "json"
+   ],
+   "resource": "data.aws_iam_policy_document.plan_trust"
+  },
+  {
+   "attribute": [
+    "bucket"
+   ],
+   "resource": "aws_s3_bucket.state"
+  },
+  {
+   "attribute": [
+    "json"
+   ],
+   "resource": "data.aws_iam_policy_document.apply_permissions"
+  },
+  {
+   "attribute": [
+    "json"
+   ],
+   "resource": "data.aws_iam_policy_document.state_tls_only"
+  },
+  {
+   "attribute": [
+    "name"
+   ],
+   "resource": "aws_iam_role.apply"
+  },
+  {
+   "attribute": [
+    "json"
+   ],
+   "resource": "data.aws_iam_policy_document.plan_permissions"
+  },
+  {
+   "attribute": [
+    "name"
+   ],
+   "resource": "aws_iam_role.plan"
+  }
+ ],
+ "resource_changes": [
+  {
+   "address": "aws_iam_openid_connect_provider.github",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "client_id_list": [
+      "sts.amazonaws.com"
+     ],
+     "tags": null,
+     "url": "https://token.actions.githubusercontent.com"
+    },
+    "after_identity": {
+     "arn": null
+    },
+    "after_sensitive": {
+     "client_id_list": [
+      false
+     ],
+     "tags_all": {},
+     "thumbprint_list": []
+    },
+    "after_unknown": {
+     "arn": true,
+     "client_id_list": [
+      false
+     ],
+     "id": true,
+     "tags_all": true,
+     "thumbprint_list": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "github",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_openid_connect_provider"
+  },
+  {
+   "address": "aws_iam_role.apply",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:job_workflow_ref\":\"nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main\",\"token.actions.githubusercontent.com:ref\":\"refs/heads/main\",\"token.actions.githubusercontent.com:sub\":\"repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply\"}},\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"}}],\"Version\":\"2012-10-17\"}",
+     "description": "terraform apply of the app root from github actions after approval",
+     "force_detach_policies": false,
+     "max_session_duration": 3600,
+     "name": "sja-tf-apply",
+     "path": "/",
+     "permissions_boundary": null,
+     "tags": null
+    },
+    "after_identity": {
+     "account_id": null,
+     "name": null
+    },
+    "after_sensitive": {
+     "inline_policy": [],
+     "managed_policy_arns": [],
+     "tags_all": {}
+    },
+    "after_unknown": {
+     "arn": true,
+     "create_date": true,
+     "id": true,
+     "inline_policy": true,
+     "managed_policy_arns": true,
+     "name_prefix": true,
+     "tags_all": true,
+     "unique_id": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "apply",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "aws_iam_role.plan",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:actor_id\":\"210658896\",\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:sub\":[\"repo:nikalolo@210658896/secure-java-api@1453137526:pull_request\",\"repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main\"]}},\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\"}}],\"Version\":\"2012-10-17\"}",
+     "description": "read-only terraform plan from github actions",
+     "force_detach_policies": false,
+     "max_session_duration": 3600,
+     "name": "sja-tf-plan",
+     "path": "/",
+     "permissions_boundary": null,
+     "tags": null
+    },
+    "after_identity": {
+     "account_id": null,
+     "name": null
+    },
+    "after_sensitive": {
+     "inline_policy": [],
+     "managed_policy_arns": [],
+     "tags_all": {}
+    },
+    "after_unknown": {
+     "arn": true,
+     "create_date": true,
+     "id": true,
+     "inline_policy": true,
+     "managed_policy_arns": true,
+     "name_prefix": true,
+     "tags_all": true,
+     "unique_id": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "plan",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "aws_iam_role_policy.apply",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "name": "terraform-apply-app",
+     "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"s3:ListBucket\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ListBuckets\"},{\"Action\":[\"s3:PutObject\",\"s3:GetObject\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"],\"Sid\":\"AppState\"},{\"Action\":[\"s3:PutObject\",\"s3:GetObject\",\"s3:DeleteObject\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate.tflock\",\"Sid\":\"AppStateLock\"},{\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-app-863555332334\",\"Sid\":\"ReadAppBucketConfig\"},{\"Action\":[\"s3:PutLifecycleConfiguration\",\"s3:PutEncryptionConfiguration\",\"s3:PutBucketVersioning\",\"s3:PutBucketTagging\",\"s3:PutBucketPublicAccessBlock\",\"s3:PutBucketPolicy\",\"s3:PutBucketOwnershipControls\",\"s3:DeleteBucketPolicy\",\"s3:DeleteBucket\",\"s3:CreateBucket\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::sja-app-863555332334\",\"Sid\":\"ManageAppBucket\"}]}",
+     "role": "sja-tf-apply"
+    },
+    "after_identity": {
+     "account_id": null,
+     "name": null,
+     "role": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "id": true,
+     "name_prefix": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "apply",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_role_policy"
+  },
+  {
+   "address": "aws_iam_role_policy.plan",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "name": "terraform-plan-read",
+     "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"s3:ListBucket\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ListBuckets\"},{\"Action\":\"s3:GetObject\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/bootstrap/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/terraform.tfstate\",\"arn:aws:s3:::sja-tfstate-863555332334/app/last-applied-sha\"],\"Sid\":\"ReadState\"},{\"Action\":[\"s3:GetReplicationConfiguration\",\"s3:GetLifecycleConfiguration\",\"s3:GetEncryptionConfiguration\",\"s3:GetBucketWebsite\",\"s3:GetBucketVersioning\",\"s3:GetBucketTagging\",\"s3:GetBucketRequestPayment\",\"s3:GetBucketPublicAccessBlock\",\"s3:GetBucketPolicyStatus\",\"s3:GetBucketPolicy\",\"s3:GetBucketOwnershipControls\",\"s3:GetBucketObjectLockConfiguration\",\"s3:GetBucketNotification\",\"s3:GetBucketLogging\",\"s3:GetBucketLocation\",\"s3:GetBucketCORS\",\"s3:GetBucketAcl\",\"s3:GetAccelerateConfiguration\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334\",\"arn:aws:s3:::sja-app-863555332334\"],\"Sid\":\"ReadBucketConfig\"},{\"Action\":\"s3:GetAccountPublicAccessBlock\",\"Effect\":\"Allow\",\"Resource\":\"*\",\"Sid\":\"ReadAccountPublicAccessBlock\"},{\"Action\":[\"iam:ListRolePolicies\",\"iam:ListAttachedRolePolicies\",\"iam:GetRolePolicy\",\"iam:GetRole\"],\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:iam::863555332334:role/sja-tf-plan\",\"arn:aws:iam::863555332334:role/sja-tf-apply\"],\"Sid\":\"ReadOwnRoles\"},{\"Action\":\"iam:GetOpenIDConnectProvider\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:iam::863555332334:oidc-provider/token.actions.githubusercontent.com\",\"Sid\":\"ReadOidcProvider\"}]}",
+     "role": "sja-tf-plan"
+    },
+    "after_identity": {
+     "account_id": null,
+     "name": null,
+     "role": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "id": true,
+     "name_prefix": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "plan",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_role_policy"
+  },
+  {
+   "address": "aws_s3_account_public_access_block.this",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "block_public_acls": true,
+     "block_public_policy": true,
+     "ignore_public_acls": true,
+     "restrict_public_buckets": true
+    },
+    "after_identity": {
+     "account_id": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "account_id": true,
+     "id": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "this",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_account_public_access_block"
+  },
+  {
+   "address": "aws_s3_bucket.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "force_destroy": false,
+     "region": "eu-north-1",
+     "tags": null,
+     "timeouts": null
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {
+     "cors_rule": [],
+     "grant": [],
+     "lifecycle_rule": [],
+     "logging": [],
+     "object_lock_configuration": [],
+     "replication_configuration": [],
+     "server_side_encryption_configuration": [],
+     "tags_all": {},
+     "versioning": [],
+     "website": []
+    },
+    "after_unknown": {
+     "acceleration_status": true,
+     "acl": true,
+     "arn": true,
+     "bucket_domain_name": true,
+     "bucket_namespace": true,
+     "bucket_prefix": true,
+     "bucket_region": true,
+     "bucket_regional_domain_name": true,
+     "cors_rule": true,
+     "grant": true,
+     "hosted_zone_id": true,
+     "id": true,
+     "lifecycle_rule": true,
+     "logging": true,
+     "object_lock_configuration": true,
+     "object_lock_enabled": true,
+     "policy": true,
+     "replication_configuration": true,
+     "request_payer": true,
+     "server_side_encryption_configuration": true,
+     "tags_all": true,
+     "versioning": true,
+     "website": true,
+     "website_domain": true,
+     "website_endpoint": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "aws_s3_bucket_lifecycle_configuration.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "region": "eu-north-1",
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [
+        {
+         "days_after_initiation": 7
+        }
+       ],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "object_size_greater_than": null,
+         "object_size_less_than": null,
+         "prefix": "",
+         "tag": []
+        }
+       ],
+       "id": "expire-noncurrent",
+       "noncurrent_version_expiration": [
+        {
+         "newer_noncurrent_versions": null,
+         "noncurrent_days": 90
+        }
+       ],
+       "noncurrent_version_transition": [],
+       "prefix": "",
+       "status": "Enabled",
+       "transition": []
+      }
+     ],
+     "timeouts": null,
+     "transition_default_minimum_object_size": "all_storage_classes_128K"
+    },
+    "after_sensitive": {
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [
+        {}
+       ],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [
+        {}
+       ],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    },
+    "after_unknown": {
+     "expected_bucket_owner": true,
+     "id": true,
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [
+        {}
+       ],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [
+        {}
+       ],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_lifecycle_configuration"
+  },
+  {
+   "address": "aws_s3_bucket_ownership_controls.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "region": "eu-north-1",
+     "rule": [
+      {
+       "object_ownership": "BucketOwnerEnforced"
+      }
+     ]
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {
+     "rule": [
+      {}
+     ]
+    },
+    "after_unknown": {
+     "id": true,
+     "rule": [
+      {}
+     ]
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_ownership_controls"
+  },
+  {
+   "address": "aws_s3_bucket_policy.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "policy": "{\"Statement\":[{\"Action\":\"s3:*\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}},\"Effect\":\"Deny\",\"Principal\":\"*\",\"Resource\":[\"arn:aws:s3:::sja-tfstate-863555332334/*\",\"arn:aws:s3:::sja-tfstate-863555332334\"],\"Sid\":\"DenyInsecureTransport\"}],\"Version\":\"2012-10-17\"}",
+     "region": "eu-north-1"
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "id": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_policy"
+  },
+  {
+   "address": "aws_s3_bucket_public_access_block.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "block_public_acls": true,
+     "block_public_policy": true,
+     "bucket": "sja-tfstate-863555332334",
+     "ignore_public_acls": true,
+     "region": "eu-north-1",
+     "restrict_public_buckets": true,
+     "skip_destroy": null
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "id": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_public_access_block"
+  },
+  {
+   "address": "aws_s3_bucket_server_side_encryption_configuration.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "expected_bucket_owner": null,
+     "region": "eu-north-1",
+     "rule": [
+      {
+       "apply_server_side_encryption_by_default": [
+        {
+         "sse_algorithm": "AES256"
+        }
+       ]
+      }
+     ]
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {
+     "rule": [
+      {
+       "apply_server_side_encryption_by_default": [
+        {}
+       ],
+       "blocked_encryption_types": []
+      }
+     ]
+    },
+    "after_unknown": {
+     "id": true,
+     "rule": [
+      {
+       "apply_server_side_encryption_by_default": [
+        {
+         "kms_master_key_id": true
+        }
+       ],
+       "blocked_encryption_types": true,
+       "bucket_key_enabled": true
+      }
+     ]
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_server_side_encryption_configuration"
+  },
+  {
+   "address": "aws_s3_bucket_versioning.state",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "bucket": "sja-tfstate-863555332334",
+     "expected_bucket_owner": null,
+     "mfa": null,
+     "region": "eu-north-1",
+     "versioning_configuration": [
+      {
+       "status": "Enabled"
+      }
+     ]
+    },
+    "after_identity": {
+     "account_id": null,
+     "bucket": null,
+     "region": null
+    },
+    "after_sensitive": {
+     "versioning_configuration": [
+      {}
+     ]
+    },
+    "after_unknown": {
+     "id": true,
+     "versioning_configuration": [
+      {
+       "mfa_delete": true
+      }
+     ]
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_versioning"
+  }
+ ],
+ "terraform_version": "1.17.2",
+ "timestamp": "2026-11-29T00:00:00Z",
+ "variables": {
+  "account_id": {
+   "value": "863555332334"
+  },
+  "github_owner": {
+   "value": "nikalolo"
+  },
+  "github_owner_id": {
+   "value": "210658896"
+  },
+  "github_repo": {
+   "value": "secure-java-api"
+  },
+  "github_repo_id": {
+   "value": "1453137526"
+  },
+  "region": {
+   "value": "eu-north-1"
+  }
+ }
+}

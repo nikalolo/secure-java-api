@@ -79,3 +79,20 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: build
+
+  # the aws provider pin and lock file of both terraform roots. the lock holds
+  # linux_amd64 hashes only (ci and cloudshell); check that a pr keeps it that way.
+  - package-ecosystem: terraform
+    directories: ["/infra/bootstrap", "/infra/app"]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tbilisi
+    cooldown:
+      default-days: 7
+    groups:
+      terraform-providers:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

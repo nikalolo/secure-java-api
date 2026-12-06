@@ -1,0 +1,128 @@
+{
+  "comment": "read by scripts/iac_policy.py plan mode. every role, trust condition and action/resource pair terraform may create; anything else is a finding. ${account_id} comes from --account-id. trust values were proven in the 2026-11-29 oidc end-to-end test.",
+  "roles": {
+    "sja-tf-plan": {
+      "trust": {
+        "aud": ["sts.amazonaws.com"],
+        "sub": [
+          "repo:nikalolo@210658896/secure-java-api@1453137526:pull_request",
+          "repo:nikalolo@210658896/secure-java-api@1453137526:ref:refs/heads/main"
+        ],
+        "actor_id": ["210658896"]
+      },
+      "grants": [
+        {
+          "actions": ["s3:ListBucket"],
+          "resources": ["arn:aws:s3:::sja-tfstate-${account_id}", "arn:aws:s3:::sja-app-${account_id}"]
+        },
+        {
+          "actions": ["s3:GetObject"],
+          "resources": [
+            "arn:aws:s3:::sja-tfstate-${account_id}/bootstrap/terraform.tfstate",
+            "arn:aws:s3:::sja-tfstate-${account_id}/app/terraform.tfstate",
+            "arn:aws:s3:::sja-tfstate-${account_id}/app/last-applied-sha"
+          ]
+        },
+        {
+          "actions": [
+            "s3:GetAccelerateConfiguration",
+            "s3:GetBucketAcl",
+            "s3:GetBucketCORS",
+            "s3:GetBucketLocation",
+            "s3:GetBucketLogging",
+            "s3:GetBucketNotification",
+            "s3:GetBucketObjectLockConfiguration",
+            "s3:GetBucketOwnershipControls",
+            "s3:GetBucketPolicy",
+            "s3:GetBucketPolicyStatus",
+            "s3:GetBucketPublicAccessBlock",
+            "s3:GetBucketRequestPayment",
+            "s3:GetBucketTagging",
+            "s3:GetBucketVersioning",
+            "s3:GetBucketWebsite",
+            "s3:GetEncryptionConfiguration",
+            "s3:GetLifecycleConfiguration",
+            "s3:GetReplicationConfiguration"
+          ],
+          "resources": ["arn:aws:s3:::sja-tfstate-${account_id}", "arn:aws:s3:::sja-app-${account_id}"]
+        },
+        {
+          "actions": ["s3:GetAccountPublicAccessBlock"],
+          "resources": ["*"]
+        },
+        {
+          "actions": ["iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies"],
+          "resources": ["arn:aws:iam::${account_id}:role/sja-tf-plan", "arn:aws:iam::${account_id}:role/sja-tf-apply"]
+        },
+        {
+          "actions": ["iam:GetOpenIDConnectProvider"],
+          "resources": ["arn:aws:iam::${account_id}:oidc-provider/token.actions.githubusercontent.com"]
+        }
+      ]
+    },
+    "sja-tf-apply": {
+      "trust": {
+        "aud": ["sts.amazonaws.com"],
+        "sub": ["repo:nikalolo@210658896/secure-java-api@1453137526:environment:aws-apply"],
+        "ref": ["refs/heads/main"],
+        "job_workflow_ref": ["nikalolo/secure-java-api/.github/workflows/infra-apply.yml@refs/heads/main"],
+        "actor_id": ["210658896"]
+      },
+      "grants": [
+        {
+          "actions": ["s3:ListBucket"],
+          "resources": ["arn:aws:s3:::sja-tfstate-${account_id}", "arn:aws:s3:::sja-app-${account_id}"]
+        },
+        {
+          "actions": ["s3:GetObject", "s3:PutObject"],
+          "resources": [
+            "arn:aws:s3:::sja-tfstate-${account_id}/app/terraform.tfstate",
+            "arn:aws:s3:::sja-tfstate-${account_id}/app/last-applied-sha"
+          ]
+        },
+        {
+          "actions": ["s3:DeleteObject", "s3:GetObject", "s3:PutObject"],
+          "resources": ["arn:aws:s3:::sja-tfstate-${account_id}/app/terraform.tfstate.tflock"]
+        },
+        {
+          "actions": [
+            "s3:GetAccelerateConfiguration",
+            "s3:GetBucketAcl",
+            "s3:GetBucketCORS",
+            "s3:GetBucketLocation",
+            "s3:GetBucketLogging",
+            "s3:GetBucketNotification",
+            "s3:GetBucketObjectLockConfiguration",
+            "s3:GetBucketOwnershipControls",
+            "s3:GetBucketPolicy",
+            "s3:GetBucketPolicyStatus",
+            "s3:GetBucketPublicAccessBlock",
+            "s3:GetBucketRequestPayment",
+            "s3:GetBucketTagging",
+            "s3:GetBucketVersioning",
+            "s3:GetBucketWebsite",
+            "s3:GetEncryptionConfiguration",
+            "s3:GetLifecycleConfiguration",
+            "s3:GetReplicationConfiguration"
+          ],
+          "resources": ["arn:aws:s3:::sja-app-${account_id}"]
+        },
+        {
+          "actions": [
+            "s3:CreateBucket",
+            "s3:DeleteBucket",
+            "s3:DeleteBucketPolicy",
+            "s3:PutBucketOwnershipControls",
+            "s3:PutBucketPolicy",
+            "s3:PutBucketPublicAccessBlock",
+            "s3:PutBucketTagging",
+            "s3:PutBucketVersioning",
+            "s3:PutEncryptionConfiguration",
+            "s3:PutLifecycleConfiguration"
+          ],
+          "resources": ["arn:aws:s3:::sja-app-${account_id}"]
+        }
+      ]
+    }
+  }
+}

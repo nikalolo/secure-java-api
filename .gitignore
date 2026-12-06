@@ -9,3 +9,10 @@ scan-out/
 __pycache__/
 *.pyc
 .pytest_cache/
+# terraform: data dir, state and plans never belong in git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
