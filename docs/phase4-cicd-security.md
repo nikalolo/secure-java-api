@@ -1217,4 +1217,9 @@ The ruleset also requires the branch to be up to date with `main` before these c
   zizmor were pinned on 2026-11-18 and have not been checked since. Phase 5 adds the ZAP image
   `zaproxy/zap-bare:2.17.0` in `scripts/dast-scan.sh` to this list. Last checked 2026-11-23: the tag still
   points to the pinned digest `30b1344e...` (pushed 2026-11-03), and 2.17.0 is ZAP's latest release.
+  Phase 6 adds `hashicorp/terraform:1.17.2` (digest `6e9c1e64...`) in `scripts/iac-scan.sh`. Its
+  Trivy run uses `--skip-check-update`, so the misconfiguration checks are the ones built into the
+  pinned Trivy image and change only when that image is upgraded: review the check changes with each
+  Trivy upgrade. Last checked 2026-11-29: Terraform 1.17.2 and Trivy 0.76.2 are the latest releases
+  and both tags still point to the pinned digests.
 - **`java-tests` has no retry**, so a Maven Central 429 can still turn it red (step 5, known limits).

@@ -2,5 +2,9 @@
 # each entry: a "# reason:" line, then the id and a review date, for example
 #   # reason: no fixed version yet; remove when the base image is rebuilt
 #   CVE-2026-12345 exp:2026-12-31
-# ids: CVE- or GHSA- only. exp: at most 90 days ahead. once the date passes,
+# ids: CVE-, GHSA- or AWS- (misconfigurations, scripts/iac-scan.sh). exp: at most 90 days ahead. once the date passes,
 # trivy reports the finding again and the gate fails until it is decided anew.
+
+# both s3 buckets (infra/) hold only terraform state or nothing; re-decide if one ever holds app data.
+# reason: a customer-managed kms key costs $1/month (phase 6 is $0 scope); sse-s3 encrypts both buckets
+AWS-0132 exp:2027-02-25
