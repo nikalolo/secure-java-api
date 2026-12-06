@@ -5,6 +5,7 @@
 # ids: CVE-, GHSA- or AWS- (misconfigurations, scripts/iac-scan.sh). exp: at most 90 days ahead. once the date passes,
 # trivy reports the finding again and the gate fails until it is decided anew.
 
+# red test R1, never merge: the date below has passed, so iac-scan must fail
 # both s3 buckets (infra/) hold only terraform state or nothing; re-decide if one ever holds app data.
 # reason: a customer-managed kms key costs $1/month (phase 6 is $0 scope); sse-s3 encrypts both buckets
-AWS-0132 exp:2027-02-25
+AWS-0132 exp:2026-12-01
