@@ -172,7 +172,7 @@ data "aws_iam_policy_document" "apply_permissions" {
 
   statement {
     sid     = "AppState"
-    actions = ["s3:GetObject", "s3:PutObject"]
+    actions = ["s3:GetObject", "s3:PutObject", "s3:*"]
     resources = [
       "${local.state_bucket_arn}/app/terraform.tfstate",
       "${local.state_bucket_arn}/app/last-applied-sha",
