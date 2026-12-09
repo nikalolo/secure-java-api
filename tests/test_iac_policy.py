@@ -959,6 +959,12 @@ def test_plan_lifecycle_rules_unknown(tmp_path):
 
 @pytest.mark.parametrize("key,value", [
     ("url", "https://evil.example.com"),
+    ("url", "evil.example.com"),
+    ("url", "http://" + HOST),
+    ("url", "https://" + HOST + "/"),
+    ("url", "https://" + HOST + ".evil.example.com"),
+    ("url", "evil." + HOST),
+    ("url", None),
     ("client_id_list", ["sts.amazonaws.com", "other"]),
 ])
 def test_plan_oidc_provider(key, value, tmp_path):
@@ -966,6 +972,15 @@ def test_plan_oidc_provider(key, value, tmp_path):
     change(p, "aws_iam_openid_connect_provider.github")["change"]["after"][key] = value
     rc, out = check(p, "bootstrap", tmp_path=tmp_path)
     assert rc == 10 and "must be exactly https://" in out, out
+
+
+# a refreshed no-op plan carries the bare host that iam returns
+@pytest.mark.parametrize("url", ["https://" + HOST, HOST])
+def test_plan_oidc_provider_url_spellings(url, tmp_path):
+    p = load("bootstrap")
+    change(p, "aws_iam_openid_connect_provider.github")["change"]["after"]["url"] = url
+    rc, out = check(p, "bootstrap", tmp_path=tmp_path)
+    assert rc == 0, out
 
 
 @pytest.mark.parametrize("key,value,msg", [("errored", True, "errored"), ("complete", False, "incomplete"),
