@@ -67,6 +67,8 @@ OFFLINE_CI_PROVIDER_KEYS = {"access_key", "secret_key", "skip_credentials_valida
 PAB_KEYS = ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets")
 OIDC_HOST = "token.actions.githubusercontent.com"
 OIDC_URL = "https://" + OIDC_HOST
+# iam returns the url without the scheme, so a refreshed plan holds the bare host
+OIDC_URLS = (OIDC_URL, OIDC_HOST)
 # hard limits that hold whatever the allowlist file says: the plan role only reads,
 # the apply role has no iam/sts/kms at all
 ROLE_ACTION_RE = {
@@ -761,7 +763,7 @@ def plan(plan_path, root_dir, account_id, allowlist_path, destroy, importing, of
                 if s.get("Effect") != "Deny":
                     finding("%s: bucket policies may only deny: %s" % (a, json.dumps(s, sort_keys=True)))
         if t == "aws_iam_openid_connect_provider":
-            if after.get("url") != OIDC_URL or after.get("client_id_list") != ["sts.amazonaws.com"]:
+            if after.get("url") not in OIDC_URLS or after.get("client_id_list") != ["sts.amazonaws.com"]:
                 finding("%s: must be exactly %s with client sts.amazonaws.com" % (a, OIDC_URL))
         if t == "aws_iam_role":
             role = after.get("name")
