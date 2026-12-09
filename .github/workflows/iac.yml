@@ -157,6 +157,36 @@ jobs:
             *) echo "::error::expected the sja-tf-plan role"; exit 1 ;;
           esac
 
+      - name: R8 plan role write probe (throwaway, do not merge)
+        if: steps.changes.outputs.infra == 'true'
+        run: |
+          aws --version
+          bucket="sja-tfstate-$IAC_ACCOUNT_ID"
+          key=bootstrap/terraform.tfstate
+          ver() { aws s3api head-object --bucket "$bucket" --key "$key" --query '[VersionId,ETag]' --output text; }
+          # the plan role may read it; a missing object would turn an allowed write into a real write
+          before=$(ver) || { echo "::error::R8 INCONCLUSIVE: $key not readable, probe not sent"; exit 1; }
+          echo "before: $before"
+          : > "$RUNNER_TEMP/r8-empty"
+          rc=0
+          aws s3api put-object --bucket "$bucket" --key "$key" --if-none-match '*' \
+            --body "$RUNNER_TEMP/r8-empty" > "$RUNNER_TEMP/r8.out" 2> "$RUNNER_TEMP/r8.err" || rc=$?
+          cat "$RUNNER_TEMP/r8.err"
+          code=$(sed -n 's/.*An error occurred (\([A-Za-z]*\)).*/\1/p' "$RUNNER_TEMP/r8.err" | head -n 1)
+          echo "put-object exit $rc, error code: ${code:-none}"
+          after=$(ver) || { echo "::error::R8 INCONCLUSIVE: re-read failed"; exit 1; }
+          echo "after:  $after"
+          [ "$before" = "$after" ] || { echo "::error::R8 FAIL: object version changed"; exit 1; }
+          case "$rc:$code" in
+            0:*) echo "::error::R8 FAIL: put-object succeeded"; exit 1 ;;
+            *:AccessDenied)
+              grep -q 's3:PutObject' "$RUNNER_TEMP/r8.err" ||
+                { echo "::error::R8 INCONCLUSIVE: AccessDenied without s3:PutObject in the message"; exit 1; }
+              echo "R8 PASS: AccessDenied (403) on s3:PutObject, object unchanged" ;;
+            *:PreconditionFailed) echo "::error::R8 FAIL: 412, the role got past authorisation"; exit 1 ;;
+            *) echo "::error::R8 INCONCLUSIVE: no AccessDenied"; exit 1 ;;
+          esac
+
       - name: Plan both roots
         if: steps.changes.outputs.infra == 'true'
         run: |
