@@ -5,6 +5,8 @@ name: IaC scan
 # misconfiguration checks. Gate: a finding fails with exit 10 (do not rerun to
 # get past it); any other failure is a tool or network error. This is early
 # feedback; the plan that counts is checked again before every apply.
+# Exception: the infra-plan job (prs only, not required) plans with the
+# read-only aws role.
 on:
   push:
     branches: [main]
@@ -75,3 +77,123 @@ jobs:
           name: iac-scan
           path: scan-out/iac/
           retention-days: 14
+
+  # pr feedback with real aws reads (scripts/infra-plan.sh): plans both roots as the
+  # read-only role sja-tf-plan. never a required check. pr code that fails iac-scan
+  # never gets credentials; fork and dependabot prs are skipped (the role's trust
+  # only accepts the owner as actor).
+  infra-plan:
+    needs: iac-scan
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # oidc token for the read-only plan role
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      IAC_ACCOUNT_ID: "863555332334"
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the merge commit and its parents: HEAD^1 is the base the pr is merged into
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Infra changes
+        id: changes
+        run: |
+          git rev-parse --verify --quiet HEAD^2 >/dev/null || { echo "expected the pr merge commit" >&2; exit 1; }
+          changed=$(git diff --name-only HEAD^1 HEAD -- infra scripts/iac_policy.py scripts/iac-scan.sh \
+            scripts/infra-plan.sh scripts/plan_hash.py scripts/apply-summary.sh \
+            .github/workflows/iac.yml .github/workflows/infra-apply.yml)
+          if [ -n "$changed" ]; then
+            printf '%s\n' "$changed"
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no infra change: no aws calls"
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.infra == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # static checks and provider downloads before any credentials exist
+      - name: Fetch providers (no credentials)
+        if: steps.changes.outputs.infra == 'true'
+        run: |
+          for root in bootstrap app; do
+            scripts/infra-plan.sh fetch "$root" "$RUNNER_TEMP/tf/$root"
+          done
+
+      - name: AWS credentials (plan role)
+        if: steps.changes.outputs.infra == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::863555332334:role/sja-tf-plan
+          role-session-name: gh-${{ github.run_id }}-infra-plan
+          role-duration-seconds: 900
+          aws-region: eu-north-1
+          allowed-account-ids: "863555332334"
+          disable-retry: true
+
+      - name: Check caller
+        if: steps.changes.outputs.infra == 'true'
+        run: |
+          arn=$(aws sts get-caller-identity --query Arn --output text)
+          echo "caller: $arn"
+          case "$arn" in
+            "arn:aws:sts::$IAC_ACCOUNT_ID:assumed-role/sja-tf-plan/"*) ;;
+            *) echo "::error::expected the sja-tf-plan role"; exit 1 ;;
+          esac
+
+      - name: Plan both roots
+        if: steps.changes.outputs.infra == 'true'
+        run: |
+          for root in bootstrap app; do
+            rc=0
+            scripts/infra-plan.sh plan "$root" "$RUNNER_TEMP/tf/$root" || rc=$?
+            case "$rc" in
+              0 | 2) echo "$root: plan exit $rc" ;;
+              *) exit "$rc" ;;
+            esac
+          done
+
+      # plan text only (the source already shows the same names and policies);
+      # the plan json and tfplan stay on the runner
+      - name: Plans to job summary
+        if: always() && steps.changes.outputs.infra == 'true'
+        run: |
+          {
+            echo "## Infra plan (sja-tf-plan)"
+            for root in bootstrap app; do
+              echo
+              echo "### $root"
+              if [ -f "$RUNNER_TEMP/tf/$root/plan.txt" ]; then
+                echo '~~~~'
+                cat "$RUNNER_TEMP/tf/$root/plan.txt"
+                echo '~~~~'
+                if [ -f "$RUNNER_TEMP/tf/$root/checker.txt" ]; then
+                  echo '~~~~'
+                  cat "$RUNNER_TEMP/tf/$root/checker.txt"
+                  echo '~~~~'
+                fi
+              else
+                echo "No plan: the job stopped before it (see the step logs)."
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No infra change
+        if: steps.changes.outputs.infra == 'false'
+        run: echo "No change under infra/ or in the infra tooling, so no aws calls." >> "$GITHUB_STEP_SUMMARY"

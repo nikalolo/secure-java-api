@@ -1,0 +1,197 @@
+name: Infra apply
+
+# Applies infra/app (one empty bucket) with the apply role, only after the owner
+# approves in environment aws-apply. plan-main plans as the read-only role and
+# writes the review summary (what changed since the last apply, checker first);
+# apply re-plans and applies only if its plan hash equals the approved one.
+# infra/bootstrap is never applied here: only in a recorded admin run.
+on:
+  push:
+    branches: [main]
+    paths: ["infra/app/**"]
+  workflow_dispatch:
+
+# no token rights by default; each job asks for what it needs
+permissions: {}
+
+# one apply path at a time, whole workflow: a run waiting for approval keeps
+# its place and a newer run waits behind it (only a pending run is replaced)
+concurrency:
+  group: infra-app
+  cancel-in-progress: false
+
+jobs:
+  plan-main:
+    # a dispatch from another branch gets another sub (the plan role refuses it);
+    # skipped here so it can't even take the queue place of a run from main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # oidc token for the read-only plan role
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      IAC_ACCOUNT_ID: "863555332334"
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      plan_hash: ${{ steps.plan.outputs.plan_hash }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # full history: the summary diffs from the last applied commit
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Fetch providers (no credentials)
+        run: scripts/infra-plan.sh fetch app "$RUNNER_TEMP/tf/app"
+
+      - name: AWS credentials (plan role)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::863555332334:role/sja-tf-plan
+          role-session-name: gh-${{ github.run_id }}-plan-main
+          role-duration-seconds: 900
+          aws-region: eu-north-1
+          allowed-account-ids: "863555332334"
+          disable-retry: true
+
+      - name: Check caller
+        run: |
+          arn=$(aws sts get-caller-identity --query Arn --output text)
+          echo "caller: $arn"
+          case "$arn" in
+            "arn:aws:sts::$IAC_ACCOUNT_ID:assumed-role/sja-tf-plan/"*) ;;
+            *) echo "::error::expected the sja-tf-plan role"; exit 1 ;;
+          esac
+
+      - name: Plan app
+        id: plan
+        run: |
+          out="$RUNNER_TEMP/tf/app"
+          rc=0
+          scripts/infra-plan.sh plan app "$out" || rc=$?
+          case "$rc" in
+            0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$rc" ;;
+          esac
+          hash=$(python3 -I scripts/plan_hash.py "$out/plan.json")
+          echo "plan hash: $hash"
+          echo "plan_hash=$hash" >> "$GITHUB_OUTPUT"
+
+      # a failure here (unreadable record, last applied commit not an ancestor)
+      # fails the job, so apply never starts
+      - name: Review summary
+        env:
+          PLAN_HASH: ${{ steps.plan.outputs.plan_hash }}
+        run: scripts/apply-summary.sh "$RUNNER_TEMP/tf/app/plan.txt" "$PLAN_HASH" >> "$GITHUB_STEP_SUMMARY"
+
+      # a checker finding stops the plan step before the review summary: show why
+      - name: Checker result to summary
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/tf/app/checker.txt"
+          if [ -f "$f" ]; then
+            { echo "### Checker on the plan"; echo '~~~~'; cat "$f"; echo '~~~~'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  apply:
+    needs: plan-main
+    # no changes: no job, so no approval request (if is checked before the environment)
+    if: needs.plan-main.outputs.changes == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # required reviewer, main only; the apply role's trust requires this environment
+    environment: aws-apply
+    permissions:
+      contents: read
+      # oidc token for the apply role (after approval)
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      IAC_ACCOUNT_ID: "863555332334"
+    steps:
+      # github docs don't say whether a re-run needs a new approval, so a re-run
+      # never applies: start a new dispatch instead
+      - name: Refuse a re-run
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            echo "::error::re-run (attempt $GITHUB_RUN_ATTEMPT): start a new run, it gets its own plan and approval"
+            exit 1
+          fi
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Fetch providers (no credentials)
+        run: scripts/infra-plan.sh fetch app "$RUNNER_TEMP/tf/app"
+
+      - name: AWS credentials (apply role)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::863555332334:role/sja-tf-apply
+          role-session-name: gh-${{ github.run_id }}-apply
+          role-duration-seconds: 1800
+          aws-region: eu-north-1
+          allowed-account-ids: "863555332334"
+          disable-retry: true
+
+      - name: Check caller
+        run: |
+          arn=$(aws sts get-caller-identity --query Arn --output text)
+          echo "caller: $arn"
+          case "$arn" in
+            "arn:aws:sts::$IAC_ACCOUNT_ID:assumed-role/sja-tf-apply/"*) ;;
+            *) echo "::error::expected the sja-tf-apply role"; exit 1 ;;
+          esac
+
+      # what was approved is what gets applied: state or code that moved since
+      # plan-main changes the hash and stops here
+      - name: Plan app (with lock) and compare
+        env:
+          APPROVED_HASH: ${{ needs.plan-main.outputs.plan_hash }}
+        run: |
+          out="$RUNNER_TEMP/tf/app"
+          rc=0
+          scripts/infra-plan.sh plan app "$out" --lock || rc=$?
+          if [ "$rc" != 2 ]; then
+            echo "::error::plan exit $rc: expected 2 (changes), as plan-main found"
+            exit 1
+          fi
+          hash=$(python3 -I scripts/plan_hash.py "$out/plan.json")
+          echo "approved: $APPROVED_HASH"
+          echo "now:      $hash"
+          if [ "$hash" != "$APPROVED_HASH" ]; then
+            echo "::error::the plan differs from the approved one: nothing applied, start a new run"
+            exit 1
+          fi
+
+      - name: Apply
+        run: scripts/infra-plan.sh apply app "$RUNNER_TEMP/tf/app"
+
+      # read by the next plan-main: its review diff starts here
+      - name: Record the applied commit
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/last-applied-sha"
+          aws s3api put-object --bucket "sja-tfstate-$IAC_ACCOUNT_ID" --key app/last-applied-sha \
+            --body "$RUNNER_TEMP/last-applied-sha" --query ETag --output text
+          echo "## Applied \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
