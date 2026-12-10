@@ -79,17 +79,39 @@ jobs:
           done
           exit 1
 
-      # The hardened Dockerfile builds the JAR itself (multi-stage).
+      # After the baseline build on purpose: from here on, docker build uses
+      # this builder, which would not load the baseline image into the daemon.
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          # the buildx binary stays out of the actions cache
+          cache-binary: false
+
+      # The hardened Dockerfile builds the JAR itself (multi-stage). It reuses
+      # main's cached layers when they match; only runs on main write that cache,
+      # so a pull request never changes what main builds from. No retry: a
+      # Maven Central 429 outlasted every 60 s retry, so rerun the job instead.
       - name: Build hardened image
-        run: |
-          for attempt in 1 2; do
-            docker build -t "$HARDENED" -f Dockerfile.hardened . && exit 0
-            if [ "$attempt" = 1 ]; then
-              echo "::warning title=Retry::hardened image build failed, retrying in 60 s"
-              sleep 60
-            fi
-          done
-          exit 1
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          # the build summary and record would be public (public repo)
+          DOCKER_BUILD_SUMMARY: "false"
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          # the checked-out tree, not a fresh git fetch of the ref
+          context: .
+          file: Dockerfile.hardened
+          tags: ${{ env.HARDENED }}
+          # into the local daemon: docker run, Trivy and image inspect use it there
+          load: true
+          push: false
+          # attestations are not needed until phase 7
+          provenance: false
+          sbom: false
+          cache-from: type=gha,version=2,scope=hardened
+          # mode=max: the maven layer is in the build stage, which mode=min skips
+          cache-to: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'type=gha,version=2,mode=max,scope=hardened,ignore-error=true' || '' }}
 
       # Runtime hardening: read-only root FS, no Linux capabilities, no
       # privilege escalation, resource limits. Only /tmp is writable
