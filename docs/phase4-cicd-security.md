@@ -1222,4 +1222,8 @@ The ruleset also requires the branch to be up to date with `main` before these c
   pinned Trivy image and change only when that image is upgraded: review the check changes with each
   Trivy upgrade. Last checked 2026-11-29: Terraform 1.17.2 and Trivy 0.76.2 are the latest releases
   and both tags still point to the pinned digests.
+  The Maven layer cache adds `moby/buildkit:v0.35.1` (digest `baf6138e...`, pushed 2026-11-19, pinned
+  2026-12-10), the BuildKit image that builds the hardened image in `dast.yml` and `hardened-scan.yml`.
+  The buildx client is not pinned: it is the one preinstalled on the runner image, so its version changes
+  with runner image updates, without a commit here.
 - **`java-tests` has no retry**, so a Maven Central 429 can still turn it red (step 5, known limits).

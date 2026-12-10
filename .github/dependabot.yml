@@ -1,7 +1,7 @@
 version: 2
 
 updates:
-  # 13 uses of 4 actions, all pinned by sha. minor and patch bumps share one pr;
+  # 35 uses of 7 actions, all pinned by sha. minor and patch bumps share one pr;
   # a major changes behaviour, so each one arrives alone.
   - package-ecosystem: github-actions
     directory: /
