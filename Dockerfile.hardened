@@ -12,7 +12,8 @@ COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -ntp package -DskipTests
+# offline: everything the build needs came in with the layer above
+RUN mvn -o -B -ntp package -DskipTests
 
 # ---- Stage 2: runtime -----------------------------------------------------
 # Maintained Eclipse Temurin JRE (no compiler, no Maven) instead of the
