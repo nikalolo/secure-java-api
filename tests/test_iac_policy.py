@@ -21,6 +21,18 @@ FIXTURES = os.path.join(REPO, "tests", "fixtures", "iac")
 ACCOUNT = "863555332334"
 HOST = "token.actions.githubusercontent.com"
 
+# read from the real lock so a provider bump needs no test edit; any surprise fails collection
+with open(os.path.join(REPO, "infra", "app", ".terraform.lock.hcl"), encoding="utf-8") as _fh:
+    _LOCK = _fh.read()
+_found = re.findall(r'^  version     = "([0-9]+\.[0-9]+\.[0-9]+)"$', _LOCK, re.M)
+assert len(_found) == 1, "app lock: want exactly 1 version line, found %d" % len(_found)
+AWS_VERSION = _found[0]
+_found = re.findall(r'^    "zh:([0-9a-f]{64})",$', _LOCK, re.M)
+assert _found, "app lock: no zh: hash line found"
+ZH0 = _found[0]
+assert _LOCK.count(ZH0) == 1, "app lock: zh %s found %d times, want 1" % (ZH0, _LOCK.count(ZH0))
+assert ZH0 != ZH0.upper(), "app lock: zh %s has no a-f letter to upper-case" % ZH0
+
 
 def run(*args):
     p = subprocess.run([sys.executable, "-I", SCRIPT] + list(args), capture_output=True, text=True)
@@ -212,15 +224,15 @@ def test_static_providers_template(repo, old, new):
 
 def test_static_provider_version_bump_in_both_files_passes(repo):
     # the shape of a dependabot pr: versions.tf and the lock file move together
-    replace(repo, "infra/app/versions.tf", '"= 6.73.0"', '"= 6.74.0"')
+    replace(repo, "infra/app/versions.tf", '"= %s"' % AWS_VERSION, '"= 9.9.9"')
     lock = (repo / "infra" / "app" / ".terraform.lock.hcl").read_text(encoding="utf-8")
-    write(repo, "infra/app/.terraform.lock.hcl", lock.replace('"6.73.0"', '"6.74.0"'))
+    write(repo, "infra/app/.terraform.lock.hcl", lock.replace('"%s"' % AWS_VERSION, '"9.9.9"'))
     rc, out = static(repo)
     assert rc == 0, out
 
 
 def test_static_version_bump_in_versions_only(repo):
-    replace(repo, "infra/app/versions.tf", '"= 6.73.0"', '"= 6.74.0"')
+    replace(repo, "infra/app/versions.tf", '"= %s"' % AWS_VERSION, '"= 9.9.9"')
     rc, out = static(repo)
     assert rc == 10 and "versions.tf must equal the template" in out, out
 
@@ -231,7 +243,7 @@ def test_static_version_bump_in_versions_only(repo):
      'provider "registry.terraform.io/hashicorp/aws" {'),
     ('  ]\n}\n', '  ]\n}\n\nprovider "registry.terraform.io/hashicorp/external" {\n  version = "2.3.5"\n}\n'),
     ('    "h1:', '    "h2:'),
-    ('    "zh:0f74', '    "zh:0F74'),
+    ('    "zh:' + ZH0, '    "zh:' + ZH0.upper()),
     ('# Manual edits', '#  Manual edits'),
     ('  ]\n}\n', '  ]\n}\n# trailing\n'),
 ])
@@ -242,7 +254,7 @@ def test_static_lock_template(repo, old, new):
 
 
 def test_static_lock_version_and_constraints_differ(repo):
-    replace(repo, "infra/app/.terraform.lock.hcl", 'constraints = "6.73.0"', 'constraints = "6.74.0"')
+    replace(repo, "infra/app/.terraform.lock.hcl", 'constraints = "%s"' % AWS_VERSION, 'constraints = "9.9.9"')
     rc, out = static(repo)
     assert rc == 10 and "version and constraints differ" in out, out
 
