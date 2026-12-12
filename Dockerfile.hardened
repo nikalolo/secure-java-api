@@ -3,7 +3,7 @@
 
 # ---- Stage 1: build -------------------------------------------------------
 # Full JDK + Maven exist only in this stage; none of it ships in the final image.
-FROM maven:3.10-eclipse-temurin-17@sha256:0362bf77ae7b21e3e0a0f4b211e85eb973e2cf9a680b2d36210e580336bb2255 AS build
+FROM maven:3.10-eclipse-temurin-17@sha256:57ea536092d3bfaa7c1889c544e2428f39b7b115cddecfe4fe2b401bded0fd58 AS build
 WORKDIR /src
 
 # Copy pom.xml alone first: dependency downloads are cached as a layer and
