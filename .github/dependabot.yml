@@ -81,7 +81,7 @@ updates:
       prefix: build
 
   # the aws provider pin and lock file of both terraform roots. the lock holds
-  # linux_amd64 hashes only (ci and cloudshell); check that a pr keeps it that way.
+  # zh hashes for every platform zip and one h1 hash (one platform only).
   - package-ecosystem: terraform
     directories: ["/infra/bootstrap", "/infra/app"]
     schedule:
