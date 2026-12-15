@@ -1,0 +1,212 @@
+name: Red test (never merge)
+
+# Phase 7 red tests for scripts/verify-image.sh. Lives only on test/red-phase7
+# and is never merged. Images go to the separate package
+# ghcr.io/nikalolo/secure-java-api-redtest (deleted at cleanup); the real
+# package is never touched. The jobs mirror publish.yml's permission sets, so
+# each set is tested as it runs on main. A job is green when the gate refuses
+# for the expected reason (exit 10 + expected text), red otherwise.
+on:
+  pull_request:
+
+# no token rights by default; each job asks for what it needs
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  RED: ghcr.io/nikalolo/secure-java-api-redtest
+
+jobs:
+  push:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # push r1 and r2; no checkout, so no contents
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      r1: ${{ steps.push.outputs.r1 }}
+      r2: ${{ steps.push.outputs.r2 }}
+    steps:
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      # FROM scratch + one text file: unique digests, nothing pulled, nothing to hide
+      - name: Build and push r1 and r2
+        id: push
+        run: |
+          for name in r1 r2; do
+            d=$(mktemp -d)
+            printf '%s run %s attempt %s\n' "$name" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$d/run-id.txt"
+            printf '%s\n' 'FROM scratch' \
+              'LABEL org.opencontainers.image.source=https://github.com/nikalolo/secure-java-api' \
+              'COPY run-id.txt /run-id.txt' > "$d/Dockerfile"
+            tag="$RED:$name-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker build -q -t "$tag" "$d"
+            docker push -q "$tag"
+            ref=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
+            digest=${ref#*@}
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::no digest for $tag: '$ref'"
+              exit 1
+            fi
+            echo "$name: $RED@$digest"
+            echo "$name=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  # same permission set as publish.yml's sign job; r1 is never signed
+  sign-r2:
+    needs: push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the digest
+        env:
+          DIGEST: ${{ needs.push.outputs.r2 }}
+        run: |
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::not a sha256 digest: '$DIGEST'"
+            exit 1
+          fi
+
+      - name: Attest r2 (signer is red-sign.yml on the pull request ref)
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.RED }}
+          subject-digest: ${{ needs.push.outputs.r2 }}
+          push-to-registry: false
+
+      - name: Attestation id
+        env:
+          ATT_ID: ${{ steps.attest.outputs.attestation-id }}
+          ATT_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          echo "attestation $ATT_ID: $ATT_URL"
+
+  # R1: an unsigned image. Same permission set as publish.yml's verify job.
+  verify-r1:
+    needs: push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: R1 unsigned image must be refused for having no attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.push.outputs.r1 }}
+        run: |
+          gh --version
+          rc=0
+          scripts/verify-image.sh "$RED@$DIGEST" >out.txt 2>err.txt || rc=$?
+          cat out.txt; cat err.txt
+          want_gh="HTTP 404: Not Found (https://api.github.com/repos/nikalolo/secure-java-api/attestations/$DIGEST?"
+          want_gate="REFUSED  no attestation with predicate https://slsa.dev/provenance/v1 for $RED@$DIGEST in nikalolo/secure-java-api"
+          if [ "$rc" -ne 10 ]; then echo "::error::R1 invalid: expected exit 10, got $rc"; exit 1; fi
+          grep -qF -- "$want_gh" err.txt || { echo "::error::R1 invalid: no gh 404 text"; exit 1; }
+          grep -qF -- "$want_gate" err.txt || { echo "::error::R1 invalid: no REFUSED line"; exit 1; }
+          echo "R1 held: exit 10, gh 404 for $DIGEST, REFUSED (no attestation)"
+
+  # R2: signed, but by red-sign.yml on the pull request ref, not publish.yml on main
+  verify-r2:
+    needs: [push, sign-r2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DIGEST: ${{ needs.push.outputs.r2 }}
+      ISSUER: https://token.actions.githubusercontent.com
+      PREDICATE: https://slsa.dev/provenance/v1
+      WF: https://github.com/nikalolo/secure-java-api/.github/workflows
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # (a) positive control, with the verify job's exact permission set: the
+      # signature is valid and contents: read can read attestations. Without
+      # this, R1's 404 could be a hidden permission error. 404 retried (lag).
+      - name: Control (a) the real red-sign identity must pass
+        run: |
+          gh --version
+          for attempt in 1 2 3; do
+            rc=0
+            gh attestation verify "oci://$RED@$DIGEST" --repo nikalolo/secure-java-api \
+              --cert-identity "$WF/red-sign.yml@$GITHUB_REF" --cert-oidc-issuer "$ISSUER" \
+              --source-ref "$GITHUB_REF" --predicate-type "$PREDICATE" --deny-self-hosted-runners \
+              --format json >a.json 2>a.err || rc=$?
+            cat a.err
+            if [ "$rc" -eq 0 ]; then break; fi
+            if [ "$attempt" -lt 3 ] && grep -qF 'HTTP 404: Not Found' a.err; then
+              echo "404 on try $attempt, retrying in 10 s"; sleep 10; continue
+            fi
+            echo "::error::control (a) failed (exit $rc): the red test cannot prove anything"
+            exit 1
+          done
+          echo "control (a) passed on try $attempt"
+          jq -r '.[] | .verificationResult.signature.certificate
+            | "san \(.subjectAlternativeName)\nref \(.sourceRepositoryRef)\nrepo id \(.sourceRepositoryIdentifier) owner id \(.sourceRepositoryOwnerIdentifier)\nrunner \(.runnerEnvironment)"' a.json
+
+      # (b) only the workflow differs from (a); (c) only the ref differs
+      - name: Controls (b) other workflow and (c) other ref must fail
+        run: |
+          check_fails() {
+            local name=$1 identity=$2 ref=$3 rc=0
+            gh attestation verify "oci://$RED@$DIGEST" --repo nikalolo/secure-java-api \
+              --cert-identity "$identity" --cert-oidc-issuer "$ISSUER" \
+              --source-ref "$ref" --predicate-type "$PREDICATE" --deny-self-hosted-runners \
+              --format json >/dev/null 2>"$name.err" || rc=$?
+            cat "$name.err"
+            if [ "$rc" -eq 0 ]; then echo "::error::control ($name) passed but must fail"; exit 1; fi
+            # a network error must not count as the expected failure
+            grep -qF 'verifying with issuer' "$name.err" \
+              || { echo "::error::control ($name) failed, but not on the identity (exit $rc)"; exit 1; }
+            echo "control ($name) failed on the identity as expected (exit $rc)"
+          }
+          check_fails b "$WF/publish.yml@$GITHUB_REF" "$GITHUB_REF"
+          check_fails c "$WF/red-sign.yml@refs/heads/main" "refs/heads/main"
+
+      - name: R2 the gate must refuse the other signer
+        run: |
+          rc=0
+          scripts/verify-image.sh "$RED@$DIGEST" >out.txt 2>err.txt || rc=$?
+          cat out.txt; cat err.txt
+          want_gh='Error: verifying with issuer "sigstore.dev"'
+          want_gate="REFUSED  the attestation for $RED@$DIGEST does not match the pinned signer $WF/publish.yml@refs/heads/main or the policy"
+          if [ "$rc" -ne 10 ]; then echo "::error::R2 invalid: expected exit 10, got $rc"; exit 1; fi
+          grep -qF -- "$want_gh" err.txt || { echo "::error::R2 invalid: no gh mismatch text"; exit 1; }
+          grep -qF -- "$want_gate" err.txt || { echo "::error::R2 invalid: no REFUSED line"; exit 1; }
+          echo "R2 held: exit 10, gh mismatch text, REFUSED (other signer)"
