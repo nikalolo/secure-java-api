@@ -1,0 +1,190 @@
+name: Publish image
+
+# Publishes the hardened image to GHCR from main and writes a CycloneDX SBOM of
+# the published digest. Never runs on pull requests: a pull request gets no
+# packages: write. The SBOM job runs Trivy with the docker socket (root on the
+# runner), so it is kept out of the job that can write packages.
+on:
+  push:
+    branches: [main]
+    # not a required check, so a paths filter is safe; fewer package versions
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - "Dockerfile.hardened"
+      - ".dockerignore"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch:
+
+# no token rights by default; each job asks for what it needs
+permissions: {}
+
+# a no-op on purpose: run_id is unique, so runs never wait for or cancel each
+# other. kept for the same shape as the other workflows; tags carry the run id.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/nikalolo/secure-java-api
+
+jobs:
+  build:
+    # a dispatch from another branch publishes nothing
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        # explicit bash adds pipefail; the default "bash -e" has none
+        shell: bash
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the token stays out of .git/config
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          # the buildx binary stays out of the actions cache
+          cache-binary: false
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      # Reads main's cached layers (written by hardened-scan and dast on main)
+      # and writes none. No retry: rerun the job on a Maven Central 429.
+      - name: Build and push hardened image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          # the build summary and record would be public (public repo)
+          DOCKER_BUILD_SUMMARY: "false"
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          # the checked-out tree, not a fresh git fetch of the ref
+          context: .
+          file: Dockerfile.hardened
+          platforms: linux/amd64
+          # a rebuild of the same commit gives a new digest: only digests are stable
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}-${{ github.run_id }}
+          # links the package to this repo
+          labels: org.opencontainers.image.source=https://github.com/nikalolo/secure-java-api
+          push: true
+          # the sbom comes from trivy (next job), signing from github oidc
+          provenance: false
+          sbom: false
+          cache-from: type=gha,version=2,scope=hardened
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+      - name: Digest to job summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "## Published \`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
+  sbom:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      # pull while the package is still private; drop once it is public
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      # same digest as scripts/code-scan.sh; not updated by dependabot
+      TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - name: Check the digest
+        id: digest
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::not a sha256 digest: '$DIGEST'"
+            exit 1
+          fi
+          echo "hex=${DIGEST#sha256:}" >> "$GITHUB_OUTPUT"
+
+      - name: Pull the published image by digest
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          rc=0
+          docker pull "$IMAGE@$DIGEST" || rc=$?
+          docker logout ghcr.io
+          exit "$rc"
+
+      # Trivy names some jars by their SHA-1 from the java db; the vuln db is
+      # not needed for an SBOM without vulnerabilities
+      - name: Download Trivy java database
+        run: |
+          for attempt in 1 2 3; do
+            docker run --rm -v trivy-cache:/root/.cache/trivy \
+              "$TRIVY_IMAGE" image --disable-telemetry --quiet --download-java-db-only && exit 0
+            if [ "$attempt" = 3 ]; then
+              echo "::error title=Trivy DB::java db download failed 3 times"
+              exit 1
+            fi
+            echo "::warning title=Retry::java db download failed, retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+
+      - name: CycloneDX SBOM
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          mkdir -p sbom-out
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/sbom-out:/out" \
+            -v trivy-cache:/root/.cache/trivy \
+            "$TRIVY_IMAGE" image \
+              --image-src docker --skip-db-update --skip-java-db-update --disable-telemetry \
+              --format cyclonedx --output /out/sbom.cdx.json "$IMAGE@$DIGEST"
+
+      # an SBOM only counts if it saw the app's jars and names this digest
+      - name: SBOM canary
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          f=sbom-out/sbom.cdx.json
+          jq -e 'any(.. | objects; .group? == "org.apache.tomcat.embed" and .name? == "tomcat-embed-core")' "$f" >/dev/null \
+            || { echo "::error::canary: no tomcat-embed-core in the SBOM"; exit 1; }
+          jq -e --arg ref "$IMAGE@$DIGEST" \
+            'any(.metadata.component.properties[]?; .name == "aquasecurity:trivy:RepoDigest" and .value == $ref)' "$f" >/dev/null \
+            || { echo "::error::canary: the SBOM does not name $IMAGE@$DIGEST"; exit 1; }
+          n=$(jq '[.. | objects | select(has("bom-ref") and has("purl"))] | length' "$f")
+          {
+            echo "## SBOM of \`$IMAGE@$DIGEST\`"
+            echo
+            echo "CycloneDX, $n components with a purl. Canary ok: tomcat-embed-core, RepoDigest."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # no ":" allowed in artifact names
+          name: sbom-sha256-${{ steps.digest.outputs.hex }}
+          path: sbom-out/sbom.cdx.json
+          if-no-files-found: error
