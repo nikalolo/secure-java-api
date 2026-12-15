@@ -1,9 +1,12 @@
 name: Publish image
 
-# Publishes the hardened image to GHCR from main and writes a CycloneDX SBOM of
-# the published digest. Never runs on pull requests: a pull request gets no
-# packages: write. The SBOM job runs Trivy with the docker socket (root on the
-# runner), so it is kept out of the job that can write packages.
+# Publishes the hardened image to GHCR from main, writes a CycloneDX SBOM of
+# the published digest, signs it (keyless, github oidc) and verifies the
+# signature against the pinned identity of this workflow on main. Never runs on
+# pull requests: a pull request gets no packages: write and no signing identity.
+# The SBOM job runs Trivy with the docker socket (root on the runner), so it is
+# kept out of the job that can write packages.
+# Verify gate: exit 10 = refused (do not rerun to get past it); 1 = tool error.
 on:
   push:
     branches: [main]
@@ -14,6 +17,7 @@ on:
       - "Dockerfile.hardened"
       - ".dockerignore"
       - ".github/workflows/publish.yml"
+      - "scripts/verify-image.sh"
   workflow_dispatch:
 
 # no token rights by default; each job asks for what it needs
@@ -102,9 +106,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions:
-      # pull while the package is still private; drop once it is public
-      packages: read
+    # the package is public: pulls need no token, and upload-artifact uses the
+    # runtime token, not GITHUB_TOKEN
+    permissions: {}
     defaults:
       run:
         shell: bash
@@ -126,14 +130,8 @@ jobs:
       - name: Pull the published image by digest
         env:
           DIGEST: ${{ needs.build.outputs.digest }}
-          TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          rc=0
-          docker pull "$IMAGE@$DIGEST" || rc=$?
-          docker logout ghcr.io
-          exit "$rc"
+        # anonymous: also proves the package is public
+        run: docker pull "$IMAGE@$DIGEST"
 
       # Trivy names some jars by their SHA-1 from the java db; the vuln db is
       # not needed for an SBOM without vulnerabilities
@@ -188,3 +186,92 @@ jobs:
           name: sbom-sha256-${{ steps.digest.outputs.hex }}
           path: sbom-out/sbom.cdx.json
           if-no-files-found: error
+
+  # Gets only the digest: no checkout and no build tools run while this job
+  # can mint a signing token. It signs whatever digest build reports.
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # oidc token for the short-lived sigstore certificate
+      id-token: write
+      # store the attestation in this repo's attestation api
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the digest
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::not a sha256 digest: '$DIGEST'"
+            exit 1
+          fi
+
+      - name: Attest the image
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ needs.build.outputs.digest }}
+          # the attestation stays in github's api; this job has no registry write
+          push-to-registry: false
+
+      - name: Attestation to job summary
+        env:
+          ATT_ID: ${{ steps.attest.outputs.attestation-id }}
+          ATT_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          echo "attestation $ATT_ID: $ATT_URL"
+          echo "Attestation \`$ATT_ID\`: $ATT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  # The gate: the published digest must carry an attestation from exactly this
+  # workflow on main (scripts/verify-image.sh pins the identity). It runs only on
+  # main, so it cannot be a required check.
+  verify:
+    needs: [build, sign]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the token stays out of .git/config
+          persist-credentials: false
+
+      # shell: bash has pipefail, so the step fails with the script's exit
+      # code, not tee's
+      - name: Verify the published image
+        env:
+          # read-only job token for the attestation api
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: scripts/verify-image.sh "$IMAGE@$DIGEST" 2>&1 | tee verify.log
+
+      - name: Failure log to job summary
+        if: failure()
+        run: |
+          f=verify-tail.txt
+          tail -n 30 verify.log > "$f" 2>/dev/null || echo "no log" > "$f"
+          # a fence longer than any ~ run in the log, so no log line can close
+          # it (same idea as fence() in scripts/apply-summary.sh)
+          n=$({ grep -o '~\+' "$f" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')
+          [ "$n" -ge 4 ] || n=3
+          t=$(printf '%*s' $((n + 1)) '' | tr ' ' '~')
+          {
+            echo "## Verify gate failed"
+            echo
+            echo "$t"
+            cat "$f"
+            echo "$t"
+          } >> "$GITHUB_STEP_SUMMARY"
