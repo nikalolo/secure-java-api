@@ -81,7 +81,8 @@ jobs:
           context: .
           file: Dockerfile.hardened
           platforms: linux/amd64
-          # a rebuild of the same commit gives a new digest: only digests are stable
+          # tag = commit + run id (a re-run pushes the same tag again). two commits with
+          # unchanged image inputs pushed the same digest (all layers cached): pin by digest
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}-${{ github.run_id }}
           # links the package to this repo
           labels: org.opencontainers.image.source=https://github.com/nikalolo/secure-java-api

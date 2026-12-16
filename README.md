@@ -20,7 +20,7 @@ Each phase adds a security practice and records the before/after evidence.
 | 4 | CI/CD security gates | Done: actions and images pinned, protected `main` with 6 required checks, Dependabot, merge-blocking gates (Trivy, Semgrep, gitleaks, image, workflow lint); Scorecard 3.8 to 5.5, zizmor 17 to 0 |
 | 5 | DAST (OWASP ZAP) | Done: 2 Low findings (missing `nosniff`, error disclosure) fixed by deny by default and security headers; `dast` gate on every PR, 7 required checks |
 | 6 | Cloud and IaC security | Done: Terraform for AWS with GitHub OIDC (no stored AWS keys), `iac-scan` gate on every PR (8 required checks), read-only plans on PRs, applies from `main` only after approval; red tests blocked by the gate, plan role denied writes to the state |
-| 7 | SBOM, signing, supply chain | Planned |
+| 7 | SBOM, signing, supply chain | Done: hardened image published to GHCR from `main` only, CycloneDX SBOM, keyless signing with GitHub artifact attestations, verify gate pinned to this repo's publish workflow on `main`; red tests (unsigned image, image signed by another workflow) refused |
 
 ## Run locally
 
@@ -57,6 +57,9 @@ scripts/dast-scan.sh secure-java-api:hardened
 
 # IaC: checker, offline Terraform plan and Trivy on infra/ (needs Docker, Python, git; no AWS credentials)
 IAC_ACCOUNT_ID=<12-digit account id> scripts/iac-scan.sh
+
+# Verify a published image's signature (needs gh logged in, jq, Docker)
+scripts/verify-image.sh ghcr.io/nikalolo/secure-java-api@sha256:<digest>
 ```
 
 ## CI workflows
@@ -68,7 +71,7 @@ tool or network error, so the exit code of a red gate step shows which of the tw
 | Workflow | Runs on | Job | Required | What it does | Fails on |
 |---|---|---|---|---|---|
 | `ci.yml` | pull requests, push to `main` | `java-tests` | yes | `./mvnw verify` | a failing test |
-| | | `script-tests` | yes | pytest for the IaC checker, the infra plan and apply helpers and the Trivy report script in `scripts/`, installed from a hashed requirements file | a failing test |
+| | | `script-tests` | yes | pytest for the IaC checker, the infra plan and apply helpers, the Trivy report script and the image verify gate in `scripts/`, installed from a hashed requirements file | a failing test |
 | `code-scan.yml` | pull requests, push to `main`, daily, by hand | `scan` | yes | `scripts/code-scan.sh`: Semgrep, Trivy on `pom.xml`, `tests/requirements.txt` and `app.jar`, Trivy secret scan, canary checks | Trivy CRITICAL or HIGH; a secret; a Semgrep ERROR finding that is new since the base commit (not on the daily run, which has no new commit to compare) |
 | | | `secrets` | yes | `scripts/history-scan.sh`: gitleaks over the full git history, with a built-in positive control | any leak |
 | `hardened-scan.yml` | pull requests, push to `main`, daily, by hand | `compare` | yes | builds both images, runs the hardened one locked down (non-root, read-only filesystem), compares their Trivy results, then `scripts/image-gate.sh` | the hardened container running as root or with a writable filesystem; a CRITICAL with a fixed version in the hardened image |
@@ -77,12 +80,14 @@ tool or network error, so the exit code of a red gate step shows which of the tw
 | `iac.yml` | pull requests, push to `main`, daily, by hand | `iac-scan` | yes | `scripts/iac-scan.sh`: `scripts/iac_policy.py` on the Terraform source, `terraform fmt`, an offline plan of both roots, the checker on that plan, Trivy misconfiguration checks, canary | a checker finding; a formatting change; a Trivy HIGH or CRITICAL not accepted in `.trivyignore` |
 | | pull requests from this repo (not Dependabot), after `iac-scan` passed; AWS steps only if infra files, infra scripts or infra workflows changed | `infra-plan` | no | plans both roots against the real state as the read-only `sja-tf-plan` role (GitHub OIDC), checker on both plans, plan text in the job summary | a checker finding on the real plan; a plan error |
 | `infra-apply.yml` | push to `main` under `infra/app/`, by hand | `plan-main`, `apply` | no | `plan-main` plans the app root and writes a review summary (diff since the last applied commit, plan, plan hash); `apply` waits for approval in environment `aws-apply`, plans again and applies only if the plan hash is unchanged | a changed plan hash; a re-run of the apply job; any plan or apply error |
+| `publish.yml` | push to `main` that changes the image inputs, the workflow or the verify script, by hand (`main` only) | `build`, `sbom`, `sign`, `verify` | no | builds and pushes the hardened image to GHCR, writes a CycloneDX SBOM of its digest with Trivy, signs the digest with a GitHub artifact attestation (keyless, OIDC), then `scripts/verify-image.sh` checks the signer is exactly `publish.yml` on `main` | an SBOM canary missing; no attestation, or one from another signer |
 | `baseline-scan.yml` | push to `main`, started by hand | `build-and-scan` | no | builds the naive image, smoke-tests it, Trivy-scans it | nothing: report-only, it is the "before" evidence |
 
 Accepted risks go in `.trivyignore`, each with a reason and a review date at most 90 days ahead. Details
 and red tests for every gate: [Phase 4](docs/phase4-cicd-security.md). The `dast` gate keeps its accepted
 risks in `.zap/accepted-risks` (same rules): [Phase 5](docs/phase5-dast.md). Terraform, OIDC roles and the
-apply approval: [Phase 6](docs/phase6-iac.md).
+apply approval: [Phase 6](docs/phase6-iac.md). Publishing, SBOM, signing and the verify gate:
+[Phase 7](docs/phase7-supply-chain.md).
 
 ## Evidence
 
@@ -93,3 +98,4 @@ apply approval: [Phase 6](docs/phase6-iac.md).
 - [Phase 4: CI/CD security](docs/phase4-cicd-security.md)
 - [Phase 5: DAST with OWASP ZAP](docs/phase5-dast.md)
 - [Phase 6: cloud and IaC security](docs/phase6-iac.md)
+- [Phase 7: supply chain (SBOM, signing, verify gate)](docs/phase7-supply-chain.md)
