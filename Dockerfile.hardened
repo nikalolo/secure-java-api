@@ -3,7 +3,7 @@
 
 # ---- Stage 1: build -------------------------------------------------------
 # Full JDK + Maven exist only in this stage; none of it ships in the final image.
-FROM maven:3.10-eclipse-temurin-17@sha256:57ea536092d3bfaa7c1889c544e2428f39b7b115cddecfe4fe2b401bded0fd58 AS build
+FROM maven:3.10-eclipse-temurin-17@sha256:82f665df438fc87e2e50e7d04c347f3574125fceb384b7864942ecfffd3113d1 AS build
 WORKDIR /src
 
 # Copy pom.xml alone first: dependency downloads are cached as a layer and
@@ -18,7 +18,7 @@ RUN mvn -o -B -ntp package -DskipTests
 # ---- Stage 2: runtime -----------------------------------------------------
 # Maintained Eclipse Temurin JRE (no compiler, no Maven) instead of the
 # deprecated openjdk image. Pinned by digest; the tag is kept for readability.
-FROM eclipse-temurin:17-jre@sha256:541b08fc7f494edf14e436ff6bfb55767e4a115c87bfc547b8c5de957b58737f
+FROM eclipse-temurin:17-jre@sha256:7b3f930567d8ba7b2abb76dda6a57a4ee8d626e561358e59913dd10a86284acf
 
 # Dedicated unprivileged user with a fixed numeric UID/GID, no home, no shell.
 # A numeric UID lets Kubernetes enforce runAsNonRoot.
